@@ -118,17 +118,17 @@ function clayMat(color, extra = {}) {
 }
 const metalMat = new THREE.MeshStandardMaterial({ color: 0xd9dade, metalness: 1.0, roughness: 0.22, envMapIntensity: 1.2 });
 const glassMat = new THREE.MeshPhysicalMaterial({
-  color: 0xf3eee6,
-  roughness: 0.05,
+  color: 0xa79c8f,
+  roughness: 0.03,
   metalness: 0,
-  transmission: 0.98,
-  thickness: 0.3,
-  ior: 1.37,
-  attenuationColor: new THREE.Color(0xbfb3a2),
-  attenuationDistance: 5.0,
+  transmission: 0.96,
+  thickness: 0.32,
+  ior: 1.42,
+  attenuationColor: new THREE.Color(0x8d8274),
+  attenuationDistance: 5.5,
   clearcoat: 1.0,
-  clearcoatRoughness: 0.05,
-  envMapIntensity: 1.3,
+  clearcoatRoughness: 0.03,
+  envMapIntensity: 1.4,
   specularIntensity: 1.0,
 });
 const glassDarkMat = glassMat.clone();
