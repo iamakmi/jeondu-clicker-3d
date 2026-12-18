@@ -18,7 +18,7 @@ const REST_Y = 0.97;       // 마카롱 바닥(휴지 위치) — 립 위 0.41cm
 const FLOOR_Y = -0.56;     // 씬 바닥(베이스 바닥과 같음)
 const HEAD_H = 3.28;       // 마카롱 헤드 높이 (gen_macaron_mesh.py)
 const EYE_X = 0.76;
-const EYE_Y = 1.38;
+const EYE_Y = 1.52;
 const Z_AXIS = new THREE.Vector3(0, 0, 1);
 const FACE_Y = 1.78;       // 착용(안경·얼굴) 기준 높이
 
@@ -232,29 +232,6 @@ function torus(R, tube, mat, radialSeg = 14, tubularSeg = 48, arc = Math.PI * 2)
   return new THREE.Mesh(new THREE.TorusGeometry(R, tube, radialSeg, tubularSeg, arc), mat);
 }
 
-// 하단 기계식 스위치 십자(+) 소켓 — 마카롱 바닥 안쪽(로컬 y 0..0.42)
-function buildSocketGeometry() {
-  const s = new THREE.Shape();
-  s.absarc(0, 0, 0.50, 0, Math.PI * 2, false);
-  const hole = new THREE.Path();
-  const w = 0.075, L = 0.22;
-  const pts = [
-    [w, L], [w, w], [L, w], [L, -w], [w, -w], [w, -L],
-    [-w, -L], [-w, -w], [-L, -w], [-L, w], [-w, w], [-w, L],
-  ];
-  hole.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) hole.lineTo(pts[i][0], pts[i][1]);
-  hole.closePath();
-  s.holes.push(hole);
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.42, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 48,
-  });
-  geo.rotateX(-Math.PI / 2); // extrude +Z → +Y (y 0..0.42)
-  geo.computeVertexNormals();
-  return geo;
-}
-const socketGeo = buildSocketGeometry();
-
 // 슬림 원형 베이스(반투명 수지) — 가운데 오목한 접시(dish) + 립
 function buildBaseGeometry(R = BASE_R) {
   const k = R / BASE_R;
@@ -461,7 +438,7 @@ const toothMat = new THREE.MeshPhysicalMaterial({ color: 0xfffaf2, roughness: 0.
 
 function buildMouth(def) {
   const g = new THREE.Group(); // 로컬 XY 평면, +Z 정면
-  const MOUTH_Y = 0.74;
+  const MOUTH_Y = 1.02;
   if (def.mouth === 'open' || def.mouth === 'smileOpen') {
     const sc = def.mouth === 'smileOpen' ? 0.84 : 1.0;
     const w = 0.34 * sc, h = 0.30 * sc;
@@ -477,7 +454,7 @@ function buildMouth(def) {
     t.position.set(0.0, -0.185 * sc, 0.055);
     g.add(t);
   } else if (def.mouth === 'o') {
-    const m = ball(0.135, mouthDarkMat, 0.95, 1.15, 0.45, 24);
+    const m = ball(0.155, mouthDarkMat, 0.95, 1.15, 0.45, 24);
     m.position.z = 0.0;
     g.add(m);
   } else if (def.mouth === 'grin') {
@@ -501,7 +478,7 @@ function buildBrows(def, mat) {
   const g = new THREE.Group();
   const arc = Math.PI * 0.74;
   for (const s of [-1, 1]) {
-    const h = faceHit(s * 0.55, 2.36);
+    const h = faceHit(s * 0.55, 2.44);
     const n = blendNormal(h.n, 0.25);
     const geo = new THREE.TorusGeometry(0.16, 0.045, 10, 26, arc);
     geo.rotateZ(Math.PI / 2 - arc / 2);
@@ -587,11 +564,11 @@ function buildCharacter(def, opts) {
   const stemBody = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.30, 0.44, 3, 0.05), switchWhiteMat);
   stemBody.position.y = BASE_TOP + 0.21;
   stem.add(stemBody);
-  const crossA = new THREE.Mesh(new RoundedBoxGeometry(0.60, 0.34, 0.115, 2, 0.022), switchWhiteMat);
-  crossA.position.y = BASE_TOP + 0.52;
+  const crossA = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.32, 0.125, 2, 0.02), switchWhiteMat);
+  crossA.position.y = BASE_TOP + 0.50;
   stem.add(crossA);
-  const crossB = new THREE.Mesh(new RoundedBoxGeometry(0.115, 0.34, 0.60, 2, 0.022), switchWhiteMat);
-  crossB.position.y = BASE_TOP + 0.52;
+  const crossB = new THREE.Mesh(new RoundedBoxGeometry(0.125, 0.32, 0.42, 2, 0.02), switchWhiteMat);
+  crossB.position.y = BASE_TOP + 0.50;
   stem.add(crossB);
 
   // 스프링 (접시 위, 누르면 압축)
@@ -622,6 +599,7 @@ function buildCharacter(def, opts) {
   const head = new THREE.Mesh(headGeo, bodyMat);
   head.castShadow = true;
   head.receiveShadow = true;
+  head.userData.stlCap = true; // STL 내보내기 대상 (바닥 안쪽 MX 십자 소켓 홈이 메시에 포함)
   press.add(head);
 
   // 얼굴 부품은 head 메시를 기준으로 표면에 스냅 (headGeo 는 헤드 로컬: y 0..3.444)
@@ -655,7 +633,7 @@ function buildCharacter(def, opts) {
 
   // 코
   {
-    const h = faceHit(0, 1.10);
+    const h = faceHit(0, 1.26);
     const n = blendNormal(h.n, 0.5);
     const nose = ball(0.105, shadeMat, 1, 1, 0.85, 24);
     nose.castShadow = true;
@@ -667,7 +645,7 @@ function buildCharacter(def, opts) {
   {
     const blushMat = clayMat(def.blush, { roughness: 0.95, sheen: 0.15 });
     for (const s of [-1, 1]) {
-      const h = faceHit(s * 1.14, 0.94);
+      const h = faceHit(s * 1.16, 1.16);
       const n = blendNormal(h.n, 0.35);
       const ch = ball(0.235, blushMat, 1.0, 0.78, 0.30, 28);
       placeOn(ch, h, n, 0.008);
@@ -693,11 +671,6 @@ function buildCharacter(def, opts) {
   press.add(glasses);
 
   if (def.ribbon) press.add(buildRibbon(clayMat(def.ribbon, { roughness: 0.66, clearcoat: 0.2, bumpScale: 0.02 })));
-
-  // 하단 MX 십자 소켓 (헤드 바닥 안쪽, STL에 포함)
-  const socket = new THREE.Mesh(socketGeo, bodyMat);
-  socket.position.y = 0.0;
-  press.add(socket);
 
   // 피킹용 프록시
   const proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
@@ -950,12 +923,12 @@ function computeView(m) {
     tx = narrow ? 0.9 : 0.92;
     ty = narrow ? 1.72 : 1.74;
   } else {
-    halfW = narrow ? 7.9 : 8.4;
-    halfH = narrow ? 3.8 : 2.6;
-    az = narrow ? -0.30 : 0.10;
-    el = narrow ? 0.32 : 0.22;
+    halfW = narrow ? 7.6 : 8.0;
+    halfH = narrow ? 3.5 : 2.45;
+    az = narrow ? -0.28 : 0.10;
+    el = narrow ? 0.24 : 0.17;
     tx = narrow ? 0.3 : 0.2;
-    ty = narrow ? 1.15 : 1.25;
+    ty = narrow ? 1.15 : 1.22;
   }
   const distW = halfW / (tan * aspect);
   const distH = halfH / tan;
@@ -1129,6 +1102,7 @@ function collectPositions(root) {
   let total = 0;
   root.traverse((o) => {
     if (!o.isMesh) return;
+    if (!o.userData.stlCap) return;   // 캡 본체(마카롱 헤드 + 소켓 홈)만 — 3D 프린팅용 단일 파츠
     if (o.userData.isProxy) return;
     if (o.material && o.material.visible === false) return;
     let g = o.geometry;
@@ -1187,7 +1161,7 @@ function exportSTL() {
   const saved = chars.map((c) => ({ pressY: c.press.position.y, pressS: c.press.scale.clone(), rootY: c.root.position.y, scale: c.root.scale.clone() }));
   // 루트 스케일을 걷어내고 cm 원척도로 내보낸다 (4구도 실제 mm 크기 유지)
   for (const c of chars) {
-    c.press.position.y = REST_Y;
+    c.press.position.y = 0;
     c.press.scale.set(1, 1, 1);
     c.root.scale.set(1, 1, 1);
     c.root.position.set(0, 0, 0);

@@ -89,12 +89,31 @@ def foot_sdf(p):
     return np.minimum(np.maximum(dr, dy), 0.0) + np.sqrt(np.maximum(dr, 0.0) ** 2 + np.maximum(dy, 0.0) ** 2) - FOOT_RC
 
 
+def cavity_sdf(p):
+    """바닥 안쪽 MX 스위치 수용 홈 (cm, y<=0 은 헤드 아래).
+
+    - 스템 몸통 홈: 반지름 3.1mm, 깊이 8.2mm (4mm 트래블에도 스템이 끝까지 들어감)
+    - 십자 채널: 폭 1.5mm, 길이 4.2mm (MX 스위치 십자 스템 규격 + 클리어런스)
+    """
+    x, y, z = p[:, 0], p[:, 1], p[:, 2]
+    r = np.sqrt(x * x + z * z)
+    d_body = np.maximum(r - 0.31, np.maximum(-0.06 - y, y - 0.82))
+    w, L = 0.075, 0.21
+    ch1 = np.maximum(np.abs(x) - w, np.abs(z) - L)
+    ch2 = np.maximum(np.abs(z) - w, np.abs(x) - L)
+    d_cross = np.maximum(np.minimum(ch1, ch2), np.maximum(-0.06 - y, y - 0.80))
+    # 입구 살짝 벌어짐(프린팅·끼움 여유)
+    d_flare = np.maximum(r - (0.31 + 0.11 * np.clip(-y / 0.16, 0, 1)), np.maximum(-0.06 - y, y - 0.14))
+    return np.minimum(np.minimum(d_body, d_cross), d_flare)
+
+
 def macaron_sdf(p):
-    """전체 마카롱 헤드 SDF (cm)."""
+    """전체 마카롱 헤드 SDF (cm) — 얼굴/머리 + 마카롱 껍질 - 하단 MX 십자 소켓 홈."""
     q = np.stack([p[:, 0] / SX, p[:, 1] / SY, p[:, 2] / SZ], axis=1)
     d_brain = brain_sdf_unit(q) * 1.85   # 정규화 거리 → 대략 cm
     d_foot = foot_sdf(p)
-    return smin(d_brain, d_foot, 0.11)
+    d = smin(d_brain, d_foot, 0.11)
+    return np.maximum(d, -cavity_sdf(p))
 
 
 def gradient(sdf, p, eps=0.01):
@@ -150,60 +169,27 @@ def main():
     print("saved", BIN_OUT, os.path.getsize(BIN_OUT), "bytes")
 
     # ------------------------------------------------------------------
-    # STL (mm): 마카롱 헤드 + 하단 기계식 스위치(MX) 십자(+) 소켓 보스
+    # STL (mm): 마카롱 헤드 캡 (바닥 안쪽 MX 십자 소켓 홈 포함) — 웹 'STL 다운로드'와 같은 형상
     # ------------------------------------------------------------------
     mm = 10.0
     v_mm = v * mm
-    v_mm[:, 1] += 4.0          # 소켓 보스가 바닥 아래로 4mm 돌출되도록 헤드를 4mm 위로
-
-    def socket_sdf(p):
-        x, y, z = p[:, 0], p[:, 1], p[:, 2]
-        r = np.sqrt(x * x + z * z)
-        # y: -4.0 .. +6.0 mm (위쪽 6mm는 마카롱 foot 안쪽에 묻힘)
-        d_cyl = np.maximum(r - 5.0, np.maximum(-y - 4.0, y - 6.0))
-        w, L = 0.75, 2.2      # 십자 홈: 폭 1.5mm, 길이 4.4mm (MX 스위치 스템 규격)
-        ch1 = np.maximum(np.abs(x) - w, np.abs(z) - L)
-        ch2 = np.maximum(np.abs(z) - w, np.abs(x) - L)
-        d_hole = np.minimum(ch1, ch2)
-        return np.maximum(d_cyl, -d_hole)
-
-    res2 = 104
-    lin2 = np.linspace(-6.5, 6.5, res2)
-    ly = np.linspace(-4.8, 6.6, int(res2 * 11.4 / 13))
-    gx, gy, gz = np.meshgrid(lin2, ly, lin2, indexing="ij")
-    p2 = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], axis=1).astype(np.float64)
-    vol2 = socket_sdf(p2).reshape(gx.shape).astype(np.float32)
-    v2, f2, _, _ = measure.marching_cubes(vol2, level=0.0)
-    sx = lin2[0] + v2[:, 0] / (res2 - 1) * (lin2[-1] - lin2[0])
-    sy = ly[0] + v2[:, 1] / (len(ly) - 1) * (ly[-1] - ly[0])
-    sz = lin2[0] + v2[:, 2] / (res2 - 1) * (lin2[-1] - lin2[0])
-    v2 = np.stack([sx, sy, sz], axis=1)
-
     with open(STL_OUT, "wb") as fp:
         header = b"Jeondu Universe macaron head clicker cap with MX cross socket (mm) - gen_macaron_mesh.py"
         fp.write(header[:80].ljust(80, b" "))
-        parts = [(v_mm, f), (v2, f2.astype(np.int32))]
-        total = sum(len(ff) for _, ff in parts)
+        total = len(f)
         fp.write(struct.pack("<I", total))
-
-        def write_tris(verts, faces):
-            a = verts[faces[:, 0]]
-            b = verts[faces[:, 1]]
-            c = verts[faces[:, 2]]
-            nrm = np.cross(b - a, c - a)
-            ln = np.linalg.norm(nrm, axis=1, keepdims=True)
-            ln[ln == 0] = 1
-            nrm = nrm / ln
-            rec = np.zeros(len(faces), dtype=[("n", "<f4", 3), ("a", "<f4", 3), ("b", "<f4", 3), ("c", "<f4", 3), ("attr", "<u2")])
-            rec["n"], rec["a"], rec["b"], rec["c"] = nrm, a, b, c
-            fp.write(rec.tobytes())
-
-        for vv, ff in parts:
-            write_tris(vv, ff)
+        a = v_mm[f[:, 0]]
+        b = v_mm[f[:, 1]]
+        c = v_mm[f[:, 2]]
+        nrm = np.cross(b - a, c - a)
+        ln = np.linalg.norm(nrm, axis=1, keepdims=True)
+        ln[ln == 0] = 1
+        nrm = nrm / ln
+        rec = np.zeros(len(f), dtype=[("n", "<f4", 3), ("a", "<f4", 3), ("b", "<f4", 3), ("c", "<f4", 3), ("attr", "<u2")])
+        rec["n"], rec["a"], rec["b"], rec["c"] = nrm, a, b, c
+        fp.write(rec.tobytes())
     print("saved", STL_OUT, os.path.getsize(STL_OUT), "bytes,", total, "tris")
-    allmin = np.minimum(v_mm.min(axis=0), v2.min(axis=0))
-    allmax = np.maximum(v_mm.max(axis=0), v2.max(axis=0))
-    print("STL bbox mm:", np.round(allmin, 2), np.round(allmax, 2))
+    print("STL bbox mm:", np.round(v_mm.min(axis=0), 2), np.round(v_mm.max(axis=0), 2))
 
 
 if __name__ == "__main__":

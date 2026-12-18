@@ -28,19 +28,19 @@
 - **소리** 버튼: 클릭음 켜기/끄기
 - **STL 다운로드** 버튼: 현재 모드의 **마카롱·헤드형 상단 캡(하단 MX 십자 소켓 포함)** 을 바이너리 `.stl`(mm)로 저장
   - 1구 → `jeondu-macaron-clicker-cap.stl`
-  - 4구 → `jeondu-macaron-4siblings-caps.stl` (4개 캡을 각각 원래 mm 크기로)
+  - 4구 → `jeondu-macaron-4siblings-caps.stl` (4개 캡을 각각 원래 mm 크기로 이어 붙인 배열)
 
 ## 3D 모델 메모
 
 - 마카롱 헤드: `tools/gen_macaron_mesh.py` 가 SDF(스무드 유니언) → marching cubes 로 생성한 메시
-  (`assets/macaron_head.bin`, 50,426 정점 / 100,848 삼각형, 약 **3.85 × 3.27 × 3.12 cm**).
+  (`assets/macaron_head.bin`, 52,686 정점 / 105,364 삼각형, 약 **3.85 × 3.27 × 3.12 cm**).
   - 위쪽: 좌우 대칭 뇌 로브 50여 개 + 매끈한 얼굴 앞면 로브
   - 아래쪽: 둥근 마카롱 껍질(foot) — 지름 3.1 cm, 두께 약 4 mm
 - 얼굴(눈·동공·하이라이트·코·볼·입·눈썹·안경)은 `app.js` 가 헤드 메시 표면에 raycast 로 스냅해 배치하는 절차적 지오메트리.
 - 스위치: 베이스 안 하우징(흰색) 위로 흰색 십자 스템·파란 칼라·코일 스프링이 베이스 윗면에 올라오고, 누르면 스템·스프링이 함께 4mm 내려가며 스프링이 압축됩니다. 마카롱 바닥 안쪽의 MX 십자 소켓이 스템을 덮습니다.
 - 베이스/바: Three.js `MeshPhysicalMaterial` transmission(반투명 수지 · 투명 스모크 바).
-- STL 단위: mm (약 38.5 × 40.7 × 31.2 mm, 소켓 보스가 바닥 아래로 4mm 돌출, MX 십자 홈 폭 1.5mm·길이 4.4mm — MX 스위치 스템 규격).
-- 사전 생성 STL: 작업 공간의 `downloads/jeondu_macaron_clicker_cap.stl` (마카롱 헤드 + 십자 소켓, 189,920 삼각형).
+- STL 단위: mm (약 **38.5 × 32.7 × 31.2 mm**). 바닥 안쪽에 MX 스위치 수용 홈(스템 몸통 r 3.1mm·깊이 8.2mm, 십자 채널 폭 1.5mm·길이 4.2mm)이 파여 있어 그대로 출력해 스위치에 끼울 수 있습니다. 웹 버튼과 Python 스크립트가 같은 형상(105,364 삼각형).
+- 사전 생성 STL: 작업 공간의 `downloads/jeondu_macaron_clicker_cap.stl` (마카롱 헤드 캡 + MX 십자 소켓 홈, 105,364 삼각형).
 
 ## 파일
 
