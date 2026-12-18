@@ -1194,17 +1194,21 @@ async function loadBrainGeometry(url) {
 const clock = new THREE.Clock();
 
 function animate() {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  // spring press animation
+  const dt = Math.min(clock.getDelta(), 0.1);
+  // spring press animation (고정 서브스텝 — 프레임이 느린 기기에서도 안정적으로 수렴)
   for (const c of characters) {
     const st = c.state;
     const target = st.pressed ? 1 : 0;
     const k = st.pressed ? 1500 : 430;
     const damp = st.pressed ? 66 : 12;
-    const acc = k * (target - st.t) - damp * st.vel;
-    st.vel += acc * dt;
-    st.t += st.vel * dt;
-    if (st.t < -0.45) { st.t = -0.45; st.vel = 0; }
+    const nSub = Math.min(32, Math.max(1, Math.ceil(dt * 240)));
+    const h = dt / nSub;
+    for (let i = 0; i < nSub; i++) {
+      st.vel += (k * (target - st.t) - damp * st.vel) * h;
+      st.t += st.vel * h;
+      if (st.t < -0.45) { st.t = -0.45; st.vel = 0; }
+      if (st.t > 1.25) { st.t = 1.25; st.vel = 0; }
+    }
     if (Math.abs(st.t - target) < 0.0005 && Math.abs(st.vel) < 0.002 && !st.pressed) { st.t = 0; st.vel = 0; }
 
     const t = st.t;
