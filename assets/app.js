@@ -849,6 +849,8 @@ function playClickSound(kind) {
 
 // ---------------------------------------------------------------- build scene objects
 const characters = [];
+const chars1 = [];
+const chars4 = [];
 const group1 = new THREE.Group();
 const group4 = new THREE.Group();
 group4.position.x = 0.85; // 앙상블(바+키링)을 화면 중앙에
@@ -856,7 +858,7 @@ group4.position.x = 0.85; // 앙상블(바+키링)을 화면 중앙에
 let mode = 1;
 
 function activeCharacters() {
-  return mode === 1 ? [characters[0]] : characters;
+  return mode === 1 ? chars1 : chars4;
 }
 
 function buildAll() {
@@ -867,6 +869,7 @@ function buildAll() {
   group1.add(makeBlob(5.6, 4.8, 0.05, 0.1, 0.42));
   group1.add(makeBlob(1.8, 1.8, 3.26, 0.74, 0.32));
   characters.push(cj);
+  chars1.push(cj);
 
   // ---- 4구: 전두·편이·해미·강이 남매가 슬림 투명 바 위에 나란히
   group4.add(buildBarGroup());
@@ -875,6 +878,7 @@ function buildAll() {
     const c = buildCharacter(CHAR_DEFS[id], { x: charXs()[i], y: FLOOR_Y + BAR.h, scale: 0.80 });
     group4.add(c.root);
     characters.push(c);
+    chars4.push(c);
   });
   group4.add(makeBlob(14.2, 4.0, 0.1, 0.05, 0.42));
   group4.add(makeBlob(1.7, 1.7, -BAR.w / 2 - 1.52, 0.76, 0.3));
@@ -1158,22 +1162,23 @@ function buildBinarySTL(positionArrays) {
 
 function exportSTL() {
   const chars = activeCharacters();
-  const saved = chars.map((c) => ({ pressY: c.press.position.y, pressS: c.press.scale.clone(), rootY: c.root.position.y, scale: c.root.scale.clone() }));
-  // 루트 스케일을 걷어내고 cm 원척도로 내보낸다 (4구도 실제 mm 크기 유지)
-  for (const c of chars) {
+  const saved = chars.map((c) => ({ pressY: c.press.position.y, pressS: c.press.scale.clone(), rootPos: c.root.position.clone(), scale: c.root.scale.clone() }));
+  // 루트 스케일을 걷어내고 cm 원척도로, 캡을 46mm 간격으로 나란히 배열 (4구는 4개 한 판)
+  chars.forEach((c, i) => {
     c.press.position.y = 0;
     c.press.scale.set(1, 1, 1);
     c.root.scale.set(1, 1, 1);
-    c.root.position.set(0, 0, 0);
+    c.root.position.set(i * 4.6, 0, 0);
     c.root.updateMatrixWorld(true);
-  }
+  });
   const arrays = chars.map((c) => collectPositions(c.press));
   const { buffer, triCount } = buildBinarySTL(arrays);
   chars.forEach((c, i) => {
     c.press.position.y = saved[i].pressY;
     c.press.scale.copy(saved[i].pressS);
     c.root.scale.copy(saved[i].scale);
-    c.root.position.y = saved[i].rootY;
+    c.root.position.copy(saved[i].rootPos);
+    c.root.updateMatrixWorld(true);
   });
   const blob = new Blob([buffer], { type: 'model/stl' });
   const url = URL.createObjectURL(blob);
