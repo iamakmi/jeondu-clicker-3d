@@ -1072,7 +1072,8 @@ function collectPositions(root) {
   for (const { arr, matrix } of chunks) {
     for (let i = 0; i < arr.length; i += 3) {
       v.set(arr[i], arr[i + 1], arr[i + 2]).applyMatrix4(matrix);
-      out[off++] = v.x; out[off++] = v.y; out[off++] = v.z;
+      // 씬 단위(cm) → STL mm
+      out[off++] = v.x * 10; out[off++] = v.y * 10; out[off++] = v.z * 10;
     }
   }
   return out;
@@ -1083,7 +1084,7 @@ function buildBinarySTL(positionArrays) {
   for (const p of positionArrays) triCount += p.length / 9;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const dv = new DataView(buf);
-  const header = 'Jeondu Universe character clicker top (with MX cross socket) - jeondu-clicker-3d';
+  const header = 'Jeondu Universe character clicker top with MX cross socket (unit mm) - jeondu-clicker-3d';
   for (let i = 0; i < Math.min(80, header.length); i++) dv.setUint8(i, header.charCodeAt(i));
   dv.setUint32(80, triCount, true);
   let o = 84;
