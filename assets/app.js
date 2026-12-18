@@ -1,41 +1,42 @@
-// 전두 유니버스 · 캐릭터 클릭커 3D 뷰어
-// - 뇌 피규어(전두·편이·해미·강이) 자체가 눌리는 버튼 (4mm 트래블)
-// - 투명 캡슐 하우징 안에 기계식 스위치(청축 스템 + 스프링)
-// - Web Audio "똑딱!" 사운드 · OrbitControls 360° 회전/줌 · STL 내보내기
+// 전두 유니버스 · 마카롱형 캐릭터 클릭커 3D 뷰어
+// - 컨셉 1(마카롱·헤드형 키링): 전신을 없애고 얼굴/머리만 둥글납작한 마카롱 뚜껑으로
+// - 윗면 몽글몽글한 뇌 로브 + 아랫면 도톰한 마카롱 껍질(foot)
+// - 반투명 슬림 원형 베이스 + 그 사이로 보이는 흰색/청축 기계식 스위치 스템
+// - Web Audio "똑딱!" 사운드 · OrbitControls 360° 회전/줌 · STL(mm) 내보내기
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// ---------------------------------------------------------------- constants
-const BRAIN_SCALE = 1.5287; // cm per normalized unit (tools/gen_brain_mesh.py)
-const BRAIN_CY = 1.725; // brain center height above pod top (rest pose, cm)
-const FRONT = { cy: -0.08 * BRAIN_SCALE, cz: 0.40 * BRAIN_SCALE, R: 0.70 * BRAIN_SCALE };
-const TRAVEL = 0.4; // 4 mm key travel
-const FLOOR_Y = -1.15;
-
-function faceZ(x, y) {
-  const dy = y - (BRAIN_CY + FRONT.cy);
-  const q = FRONT.R * FRONT.R - x * x - dy * dy;
-  return FRONT.cz + Math.sqrt(Math.max(0.03, q));
-}
+// ---------------------------------------------------------------- constants (cm, root-local: y=0 = base bottom)
+const TRAVEL = 0.4;        // 4 mm key travel
+const BASE_H = 0.56;       // 슬림 원형 베이스 높이
+const BASE_R = 1.5;        // 베이스 반지름
+const BASE_TOP = 0.56;     // 베이스 립 윗면
+const DISH_Y = BASE_TOP;   // 스템이 솟는 베이스 윗면
+const REST_Y = 0.97;       // 마카롱 바닥(휴지 위치) — 립 위 0.41cm 틈새(4mm 트래블 + 여유)
+const FLOOR_Y = -0.56;     // 씬 바닥(베이스 바닥과 같음)
+const HEAD_H = 3.28;       // 마카롱 헤드 높이 (gen_macaron_mesh.py)
+const EYE_X = 0.76;
+const EYE_Y = 1.38;
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
+const FACE_Y = 1.78;       // 착용(안경·얼굴) 기준 높이
 
 // ---------------------------------------------------------------- renderer / scene
 const canvas = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.04;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xede5da);
 
-const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 400);
-camera.position.set(2.2, 3.8, 12);
+const camera = new THREE.PerspectiveCamera(28, window.innerWidth / window.innerHeight, 0.1, 300);
+camera.position.set(1.5, 3.0, 12);
 
 let userAdjusted = false;
 
@@ -45,47 +46,50 @@ controls.dampingFactor = 0.08;
 controls.enablePan = false;
 controls.rotateSpeed = 0.85;
 controls.zoomSpeed = 0.9;
-controls.minDistance = 3.5;
-controls.maxDistance = 90;
-controls.minPolarAngle = 0.12;
-controls.maxPolarAngle = 1.62;
+controls.minDistance = 3.0;
+controls.maxDistance = 80;
+controls.minPolarAngle = 0.1;
+controls.maxPolarAngle = 1.58;
 controls.addEventListener('start', () => {
   userAdjusted = true;
   camTween = null;
 });
 
-// environment (soft studio reflections for glass & metal)
+// environment (soft studio reflections for resin & metal)
 const pmrem = new THREE.PMREMGenerator(renderer);
 const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environment = envTex;
 pmrem.dispose();
 
-// lights
-const hemi = new THREE.HemisphereLight(0xfff6ea, 0xb9a38d, 0.55);
+// lights — 스튜디오 소프트박스 느낌
+const hemi = new THREE.HemisphereLight(0xfff6ea, 0xcbbcab, 0.72);
 scene.add(hemi);
 
-const keyLight = new THREE.DirectionalLight(0xfff1df, 2.5);
-keyLight.position.set(6, 11, 8);
+const keyLight = new THREE.DirectionalLight(0xfff1df, 2.45);
+keyLight.position.set(4.5, 9.5, 8.5);
 keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(Math.min(2048, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1024 : 2048), Math.min(2048, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1024 : 2048));
-keyLight.shadow.bias = -0.0004;
-keyLight.shadow.normalBias = 0.02;
+const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+const SH = coarse ? 1024 : 2048;
+keyLight.shadow.mapSize.set(SH, SH);
+keyLight.shadow.bias = -0.0003;
+keyLight.shadow.normalBias = 0.03;
+keyLight.shadow.radius = 5;
 keyLight.shadow.camera.near = 1;
-keyLight.shadow.camera.far = 45;
+keyLight.shadow.camera.far = 50;
 keyLight.target.position.set(0, 1.2, 0);
 scene.add(keyLight);
 scene.add(keyLight.target);
 
-const fillLight = new THREE.DirectionalLight(0xdbe7ff, 0.7);
-fillLight.position.set(-8, 5, 7);
+const fillLight = new THREE.DirectionalLight(0xffe9ef, 0.5);
+fillLight.position.set(-8, 4.5, 7);
 scene.add(fillLight);
 
-const rimLight = new THREE.DirectionalLight(0xffffff, 1.15);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.85);
 rimLight.position.set(-4, 7, -9);
 scene.add(rimLight);
 
 function updateShadowBounds(m) {
-  const s = m === 1 ? 7 : 13;
+  const s = m === 1 ? 6.5 : 12;
   const c = keyLight.shadow.camera;
   c.left = -s; c.right = s; c.top = s; c.bottom = -s;
   c.updateProjectionMatrix();
@@ -93,49 +97,116 @@ function updateShadowBounds(m) {
 
 // shadow catcher floor
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(120, 120),
-  new THREE.ShadowMaterial({ opacity: 0.24, color: 0x38291c })
+  new THREE.PlaneGeometry(160, 160),
+  new THREE.ShadowMaterial({ opacity: 0.20, color: 0x3b2d22 })
 );
 floor.rotation.x = -Math.PI / 2;
-floor.position.y = FLOOR_Y;
+floor.position.y = FLOOR_Y - 0.002;
 floor.receiveShadow = true;
 scene.add(floor);
 
+// 부드러운 접지 그림자(앰비언트 오클루전 블롭)
+function makeBlobTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(128, 128, 8, 128, 128, 126);
+  grd.addColorStop(0, 'rgba(60,42,28,0.55)');
+  grd.addColorStop(0.45, 'rgba(60,42,28,0.28)');
+  grd.addColorStop(1, 'rgba(60,42,28,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const blobTex = makeBlobTexture();
+function makeBlob(w, d, x, z, opacity = 0.55) {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, d),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity, depthWrite: false })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, FLOOR_Y + 0.004, z);
+  m.renderOrder = 1;
+  return m;
+}
+
+// ---------------------------------------------------------------- clay grain texture
+function makeGrainTexture() {
+  const N = 256, L = 64;
+  const lat = new Float32Array(L * L);
+  for (let i = 0; i < lat.length; i++) lat[i] = Math.random();
+  const data = new Uint8Array(N * N * 4);
+  const g = (x, y) => lat[((y % L) + L) % L * L + (((x % L) + L) % L)];
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const fx = (x / N) * L, fy = (y / N) * L;
+      const x0 = Math.floor(fx), y0 = Math.floor(fy);
+      const tx = fx - x0, ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      const v = g(x0, y0) * (1 - sx) * (1 - sy) + g(x0 + 1, y0) * sx * (1 - sy) + g(x0, y0 + 1) * (1 - sx) * sy + g(x0 + 1, y0 + 1) * sx * sy;
+      const c = Math.round(128 + (v - 0.5) * 140);
+      const i = (y * N + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = c;
+      data[i + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 5);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+const grainTex = makeGrainTexture();
+
 // ---------------------------------------------------------------- materials
 function clayMat(color, extra = {}) {
+  const c = new THREE.Color(color);
   return new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.78,
+    color: c,
+    roughness: 0.86,
     metalness: 0.0,
-    sheen: 0.55,
-    sheenRoughness: 0.85,
-    sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.55),
-    clearcoat: 0.05,
-    clearcoatRoughness: 0.6,
-    envMapIntensity: 0.5,
+    sheen: 0.35,
+    sheenRoughness: 0.9,
+    sheenColor: c.clone().lerp(new THREE.Color(0xffffff), 0.45),
+    clearcoat: 0.0,
+    envMapIntensity: 0.34,
+    bumpMap: grainTex,
+    bumpScale: 0.05,
     ...extra,
   });
 }
-const metalMat = new THREE.MeshStandardMaterial({ color: 0xd9dade, metalness: 1.0, roughness: 0.22, envMapIntensity: 1.2 });
-const glassMat = new THREE.MeshPhysicalMaterial({
-  color: 0xa79c8f,
-  roughness: 0.03,
-  metalness: 0,
-  transmission: 0.96,
-  thickness: 0.32,
-  ior: 1.42,
-  attenuationColor: new THREE.Color(0x8d8274),
-  attenuationDistance: 5.5,
-  clearcoat: 1.0,
-  clearcoatRoughness: 0.03,
-  envMapIntensity: 1.4,
-  specularIntensity: 1.0,
+const metalMat = new THREE.MeshStandardMaterial({ color: 0xd9dade, metalness: 1.0, roughness: 0.2, envMapIntensity: 1.25 });
+
+function resinMat(tint, opts = {}) {
+  const c = new THREE.Color(tint);
+  return new THREE.MeshPhysicalMaterial({
+    color: c,
+    roughness: 0.05,
+    metalness: 0.0,
+    transmission: 0.97,
+    thickness: 0.34,
+    ior: 1.47,
+    attenuationColor: c.clone().multiplyScalar(0.88),
+    attenuationDistance: 3.4,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.6,
+    specularIntensity: 1.0,
+    ...opts,
+  });
+}
+const clearBarMat = resinMat(0xc9c4bb, {
+  color: 0xc6c0b7, attenuationColor: 0x9a938a, attenuationDistance: 3.2, thickness: 0.3, roughness: 0.03, transmission: 0.96, ior: 1.45, envMapIntensity: 1.9,
 });
-const glassDarkMat = glassMat.clone();
-glassDarkMat.color = new THREE.Color(0xc8bfb3);
-glassDarkMat.attenuationColor = new THREE.Color(0x7d7060);
-glassDarkMat.attenuationDistance = 1.6;
-glassDarkMat.thickness = 0.3;
+
+const switchBlueMat = new THREE.MeshStandardMaterial({ color: 0x3f86ee, roughness: 0.42, metalness: 0.0, envMapIntensity: 0.7 });
+const switchWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf7f8fb, roughness: 0.34, metalness: 0.0, envMapIntensity: 0.7 });
+const stemBlueMat = new THREE.MeshStandardMaterial({ color: 0x5a9bf5, roughness: 0.38, metalness: 0.0, envMapIntensity: 0.7 });
 
 // ---------------------------------------------------------------- geometry helpers
 function shadowAll(obj, cast = true, receive = true) {
@@ -161,48 +232,128 @@ function torus(R, tube, mat, radialSeg = 14, tubularSeg = 48, arc = Math.PI * 2)
   return new THREE.Mesh(new THREE.TorusGeometry(R, tube, radialSeg, tubularSeg, arc), mat);
 }
 
-// 하단 기계식 스위치 십자(+) 소켓 (뇌 아래에 붙는 보스, 관통 십자 홈)
+// 하단 기계식 스위치 십자(+) 소켓 — 마카롱 바닥 안쪽(로컬 y 0..0.42)
 function buildSocketGeometry() {
   const s = new THREE.Shape();
-  s.absarc(0, 0, 0.55, 0, Math.PI * 2, false);
+  s.absarc(0, 0, 0.50, 0, Math.PI * 2, false);
   const hole = new THREE.Path();
+  const w = 0.075, L = 0.22;
   const pts = [
-    [0.07, 0.22], [0.07, 0.07], [0.22, 0.07], [0.22, -0.07], [0.07, -0.07], [0.07, -0.22],
-    [-0.07, -0.22], [-0.07, -0.07], [-0.22, -0.07], [-0.22, 0.07], [-0.07, 0.07], [-0.07, 0.22],
+    [w, L], [w, w], [L, w], [L, -w], [w, -w], [w, -L],
+    [-w, -L], [-w, -w], [-L, -w], [-L, w], [-w, w], [-w, L],
   ];
   hole.moveTo(pts[0][0], pts[0][1]);
   for (let i = 1; i < pts.length; i++) hole.lineTo(pts[i][0], pts[i][1]);
   hole.closePath();
   s.holes.push(hole);
   const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.42, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 2, curveSegments: 48,
+    depth: 0.42, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 48,
   });
-  geo.rotateX(-Math.PI / 2); // extrude +Z → +Y
+  geo.rotateX(-Math.PI / 2); // extrude +Z → +Y (y 0..0.42)
   geo.computeVertexNormals();
   return geo;
 }
 const socketGeo = buildSocketGeometry();
 
-// ---------------------------------------------------------------- character parts
-const EYE_Y = 1.83;
-const EYE_X = 0.47;
-
-function buildRoundGlasses(mat, frameMat) {
-  // frameMat: not used for round (uniform tube) but kept for signature
-  const g = new THREE.Group();
-  for (const s of [-1, 1]) {
-    const ring = torus(0.44, 0.052, mat, 14, 64);
-    ring.position.set(s * EYE_X, EYE_Y, faceZ(s * EYE_X, EYE_Y) - 0.03);
-    ring.rotation.y = s * 0.22;
-    g.add(ring);
+// 슬림 원형 베이스(반투명 수지) — 가운데 오목한 접시(dish) + 립
+function buildBaseGeometry(R = BASE_R) {
+  const k = R / BASE_R;
+  const top = BASE_TOP, bot = 0.0, rc = 0.11;
+  const pts = [];
+  const P = (r, y) => pts.push(new THREE.Vector2(r * k, y));
+  P(0.001, bot);
+  P(R - rc, bot);
+  for (let i = 1; i <= 8; i++) {
+    const a = -Math.PI / 2 + (Math.PI / 2) * (i / 8);
+    P((R - rc) + rc * Math.cos(a), (bot + rc) + rc * Math.sin(a));
   }
-  const zc = faceZ(EYE_X, EYE_Y) - 0.03 - 0.015;
-  g.add(cylBetween(new THREE.Vector3(-0.09, EYE_Y + 0.05, zc + 0.01), new THREE.Vector3(0.09, EYE_Y + 0.05, zc + 0.01), 0.042, mat));
-  // temples
+  P(R, top - rc);
+  for (let i = 1; i <= 8; i++) {
+    const a = (Math.PI / 2) * (i / 8);
+    P((R - rc) + rc * Math.cos(a), (top - rc) + rc * Math.sin(a));
+  }
+  P(0.001, top);
+  return new THREE.LatheGeometry(pts, 96);
+}
+const baseGeo = buildBaseGeometry();
+
+// ---------------------------------------------------------------- face snapping to head surface
+let headGeo = null;
+let surfMesh = null;
+const _rc = new THREE.Raycaster();
+
+function blendNormal(n, forward = 0.25) {
+  return n.clone().multiplyScalar(1 - forward).add(new THREE.Vector3(0, 0, forward)).normalize();
+}
+
+// 얼굴 앞쪽에서 +z → -z 로 쏘아 표면 히트
+function faceHit(x, y) {
+  _rc.set(new THREE.Vector3(x, y, 8), new THREE.Vector3(0, 0, -1));
+  const hit = _rc.intersectObject(surfMesh, false)[0];
+  if (!hit) return { p: new THREE.Vector3(x, y, 1.0), n: new THREE.Vector3(0, 0, 1) };
+  const n = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 0, 1);
+  if (n.z < 0) n.negate();
+  n.normalize();
+  return { p: hit.point.clone(), n };
+}
+// 바깥 방향 벡터로 표면 히트 (리본 등)
+function dirHit(dir, center = new THREE.Vector3(0, 1.78, 0)) {
+  const d = dir.clone().normalize();
+  _rc.set(center.clone().addScaledVector(d, 8), d.clone().negate());
+  const hit = _rc.intersectObject(surfMesh, false)[0];
+  if (!hit) return { p: center.clone().addScaledVector(d, 1.8), n: d };
+  const n = hit.face ? hit.face.normal.clone() : d.clone();
+  if (n.dot(d) < 0) n.negate();
+  n.normalize();
+  return { p: hit.point.clone(), n };
+}
+// 측면(안경 다리) 히트
+function sideHit(s, y, z) {
+  _rc.set(new THREE.Vector3(s * 8, y, z), new THREE.Vector3(-s, 0, 0));
+  const hit = _rc.intersectObject(surfMesh, false)[0];
+  if (!hit) return new THREE.Vector3(s * 1.75, y, z);
+  return hit.point.clone();
+}
+
+function placeOn(g, hit, n, offset = 0) {
+  g.position.copy(hit.p).addScaledVector(n, offset);
+  g.quaternion.setFromUnitVectors(Z_AXIS, n);
+  return g;
+}
+
+// ---------------------------------------------------------------- glasses
+function curvedBridge(a, b, lift, mat, r = 0.034) {
+  // 브리지 제어점: 두 렌즈 안쪽 끝의 중간보다 살짝 앞(+z)으로 — 얼굴 곡면을 따라 부드럽게
+  const ctrl = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, lift, 0.055));
+  const curve = new THREE.QuadraticBezierCurve3(a, ctrl, b);
+  return new THREE.Mesh(new THREE.TubeGeometry(curve, 26, r, 10, false), mat);
+}
+
+const GLASS_Z = 0.30; // 눈알 앞면보다 살짝 앞 — 렌즈 중심은 눈 중심과 화면상 정렬
+
+function buildRoundGlasses(mat) {
+  const g = new THREE.Group();
+  const R = 0.635, tube = 0.034;
+  const centers = {};
   for (const s of [-1, 1]) {
-    const a = new THREE.Vector3(s * (EYE_X + 0.44 * Math.cos(0.22)), EYE_Y + 0.02, zc - 0.13);
-    const b = new THREE.Vector3(s * 1.50, EYE_Y - 0.03, -0.38);
-    g.add(cylBetween(a, b, 0.042, mat));
+    const h = faceHit(s * EYE_X, EYE_Y);
+    const n = blendNormal(h.n, 0.30);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, tube, 14, 84), mat);
+    ring.position.copy(h.p).add(new THREE.Vector3(0, 0, GLASS_Z));
+    ring.quaternion.setFromUnitVectors(Z_AXIS, n);
+    ring.rotateY(s * 0.05);
+    g.add(ring);
+    centers[s] = { c: ring.position.clone(), n };
+  }
+  const a = centers[-1].c.clone().add(new THREE.Vector3(R * 0.97, 0.015, -0.02));
+  const b = centers[1].c.clone().add(new THREE.Vector3(-R * 0.97, 0.015, -0.02));
+  g.add(curvedBridge(a, b, 0.035, mat, 0.034));
+  for (const s of [-1, 1]) {
+    const out = centers[s].c.clone().add(new THREE.Vector3(s * R * 0.99, 0.03, -0.04));
+    const end = sideHit(s, EYE_Y + 0.05, -0.15).add(new THREE.Vector3(-s * 0.03, 0, 0));
+    const midp = out.clone().lerp(end, 0.5).add(new THREE.Vector3(s * 0.12, 0.0, 0.12));
+    const curve = new THREE.CatmullRomCurve3([out, midp, end]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.03, 10, false), mat));
   }
   return g;
 }
@@ -218,41 +369,62 @@ function roundedRectPath(target, cx, cy, w, h, r) {
 
 function buildSquareGlasses(mat) {
   const g = new THREE.Group();
-  const zc = faceZ(EYE_X, EYE_Y) - 0.02;
-  const makeFrame = (cx) => {
-    const w = 0.95, h = 0.88, r = 0.18, t = 0.095;
-    const sh = new THREE.Shape();
-    roundedRectPath(sh, 0, 0, w, h, r);
-    const hp = new THREE.Path();
-    roundedRectPath(hp, 0, 0, w - t * 2, h - t * 2, Math.max(0.04, r - t));
-    sh.holes.push(hp);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.075, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2, curveSegments: 10 });
-    geo.translate(0, 0, -0.0375);
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(cx, EYE_Y - 0.01, zc);
-    m.rotation.y = Math.sign(cx) * 0.2;
-    return m;
-  };
-  g.add(makeFrame(-EYE_X), makeFrame(EYE_X));
-  g.add(cylBetween(new THREE.Vector3(-0.06, EYE_Y + 0.07, zc), new THREE.Vector3(0.06, EYE_Y + 0.07, zc), 0.045, mat));
+  const centers = {};
   for (const s of [-1, 1]) {
-    g.add(cylBetween(new THREE.Vector3(s * (EYE_X + 0.5), EYE_Y + 0.06, zc - 0.12), new THREE.Vector3(s * 1.5, EYE_Y + 0.0, -0.38), 0.045, mat));
+    const h = faceHit(s * EYE_X, EYE_Y);
+    const n = blendNormal(h.n, 0.22);
+    const w = 0.98, hh = 0.88, r = 0.21, t = 0.07;
+    const sh = new THREE.Shape();
+    roundedRectPath(sh, 0, 0, w, hh, r);
+    const hp = new THREE.Path();
+    roundedRectPath(hp, 0, 0, w - t * 2, hh - t * 2, Math.max(0.04, r - t));
+    sh.holes.push(hp);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.062, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 14 });
+    geo.translate(0, 0, -0.031);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(h.p).add(new THREE.Vector3(0, 0, GLASS_Z));
+    m.quaternion.setFromUnitVectors(Z_AXIS, blendNormal(h.n, 0.30));
+    m.rotateY(s * 0.05);
+    g.add(m);
+    centers[s] = { c: m.position.clone(), n };
+  }
+  const a = centers[-1].c.clone().add(new THREE.Vector3(0.47, 0.06, -0.02));
+  const b = centers[1].c.clone().add(new THREE.Vector3(-0.47, 0.06, -0.02));
+  g.add(curvedBridge(a, b, 0.03, mat, 0.034));
+  for (const s of [-1, 1]) {
+    const out = centers[s].c.clone().add(new THREE.Vector3(s * 0.48, 0.09, -0.03));
+    const end = sideHit(s, EYE_Y + 0.06, -0.15).add(new THREE.Vector3(-s * 0.03, 0, 0));
+    const midp = out.clone().lerp(end, 0.5).add(new THREE.Vector3(s * 0.12, 0.0, 0.12));
+    const curve = new THREE.CatmullRomCurve3([out, midp, end]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.03, 10, false), mat));
   }
   return g;
 }
 
 function buildCatEyeGlasses(mat) {
   const g = new THREE.Group();
-  const zc = faceZ(EYE_X, EYE_Y) - 0.02;
-  const outer = [
-    [-0.44, -0.26], [-0.30, -0.42], [0.20, -0.42], [0.58, -0.18], [0.72, 0.26],
-    [0.42, 0.20], [0.26, 0.38], [-0.24, 0.40], [-0.44, 0.16],
-  ];
-  const hc = [0.06, 0.0];
-  const holePts = outer.map(([x, y]) => [hc[0] + (x - hc[0]) * 0.78, hc[1] + (y - hc[1]) * 0.78]);
-  const makeFrame = (side) => {
-    const flip = (pts) => (side < 0 ? pts.map(([x, y]) => [-x, y]).reverse() : pts);
-    const oPts = flip(outer), hPts = flip(holePts);
+  // 부드러운 캣아이(윙) 타원 — 바깥 위쪽(+x,+y)으로 살짝 치켜올린다
+  const catPts = (rx, ry, n = 72) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const th = (i / n) * Math.PI * 2;
+      let x = Math.cos(th) * rx;
+      let y = Math.sin(th) * ry;
+      const w = Math.pow(Math.max(0, Math.cos(th - 0.72)), 5);
+      x *= 1 + 0.24 * w;
+      y += 0.20 * w;
+      out.push([x, y]);
+    }
+    return out;
+  };
+  const outer = catPts(0.56, 0.42);
+  const inner = catPts(0.56 * 0.80, 0.42 * 0.80);
+  const centers = {};
+  for (const s of [-1, 1]) {
+    const h = faceHit(s * EYE_X, EYE_Y);
+    const n = blendNormal(h.n, 0.22);
+    const flip = (pts) => (s < 0 ? pts.map(([x, y]) => [-x, y]).reverse() : pts);
+    const oPts = flip(outer), hPts = flip(inner);
     const sh = new THREE.Shape();
     oPts.forEach(([x, y], i) => (i === 0 ? sh.moveTo(x, y) : sh.lineTo(x, y)));
     sh.closePath();
@@ -260,83 +432,83 @@ function buildCatEyeGlasses(mat) {
     hPts.forEach(([x, y], i) => (i === 0 ? hp.moveTo(x, y) : hp.lineTo(x, y)));
     hp.closePath();
     sh.holes.push(hp);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.085, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.022, bevelSegments: 2 });
-    geo.translate(0, 0, -0.0425);
-    geo.scale(0.9, 0.9, 1);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.062, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
+    geo.translate(0, 0, -0.031);
     const m = new THREE.Mesh(geo, mat);
-    m.position.set(side * EYE_X, EYE_Y - 0.01, zc);
-    m.rotation.y = side * 0.2;
-    return m;
-  };
-  g.add(makeFrame(-1), makeFrame(1));
-  g.add(cylBetween(new THREE.Vector3(-0.075, EYE_Y + 0.075, zc + 0.01), new THREE.Vector3(0.075, EYE_Y + 0.075, zc + 0.01), 0.05, mat));
+    m.position.copy(h.p).add(new THREE.Vector3(0, 0, GLASS_Z));
+    m.quaternion.setFromUnitVectors(Z_AXIS, blendNormal(h.n, 0.30));
+    m.rotateY(s * 0.05);
+    g.add(m);
+    centers[s] = { c: m.position.clone(), n };
+  }
+  const a = centers[-1].c.clone().add(new THREE.Vector3(0.44, 0.02, -0.02));
+  const b = centers[1].c.clone().add(new THREE.Vector3(-0.44, 0.02, -0.02));
+  g.add(curvedBridge(a, b, 0.03, mat, 0.034));
   for (const s of [-1, 1]) {
-    g.add(cylBetween(new THREE.Vector3(s * (EYE_X + 0.60), EYE_Y + 0.16, zc - 0.12), new THREE.Vector3(s * 1.52, EYE_Y + 0.02, -0.38), 0.045, mat));
+    const out = centers[s].c.clone().add(new THREE.Vector3(s * 0.65, 0.16, -0.03));
+    const end = sideHit(s, EYE_Y + 0.10, -0.15).add(new THREE.Vector3(-s * 0.03, 0, 0));
+    const midp = out.clone().lerp(end, 0.5).add(new THREE.Vector3(s * 0.12, 0.0, 0.12));
+    const curve = new THREE.CatmullRomCurve3([out, midp, end]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.03, 10, false), mat));
   }
   return g;
 }
 
-function buildMouth(def, mat) {
-  const g = new THREE.Group();
-  const dark = new THREE.MeshPhysicalMaterial({ color: 0x4a2116, roughness: 0.55, clearcoat: 0.3 });
-  const tongueMat = new THREE.MeshPhysicalMaterial({ color: 0xf2666f, roughness: 0.5, clearcoat: 0.4 });
-  const toothMat = new THREE.MeshPhysicalMaterial({ color: 0xfff8f0, roughness: 0.35, clearcoat: 0.6 });
+// ---------------------------------------------------------------- mouth / brows / ribbon
+const mouthDarkMat = new THREE.MeshPhysicalMaterial({ color: 0x4a1f18, roughness: 0.55, clearcoat: 0.25, envMapIntensity: 0.4 });
+const tongueMat = new THREE.MeshPhysicalMaterial({ color: 0xf26d79, roughness: 0.5, clearcoat: 0.4, envMapIntensity: 0.4 });
+const toothMat = new THREE.MeshPhysicalMaterial({ color: 0xfffaf2, roughness: 0.35, clearcoat: 0.6, envMapIntensity: 0.4 });
 
-  if (def.mouth === 'open') {
-    const y = 1.40;
+function buildMouth(def) {
+  const g = new THREE.Group(); // 로컬 XY 평면, +Z 정면
+  const MOUTH_Y = 0.74;
+  if (def.mouth === 'open' || def.mouth === 'smileOpen') {
+    const sc = def.mouth === 'smileOpen' ? 0.84 : 1.0;
+    const w = 0.34 * sc, h = 0.30 * sc;
     const sh = new THREE.Shape();
-    sh.moveTo(-0.21, 0.075);
-    sh.quadraticCurveTo(0, 0.02, 0.21, 0.075);
-    sh.bezierCurveTo(0.22, -0.20, 0.12, -0.275, 0.0, -0.275);
-    sh.bezierCurveTo(-0.12, -0.275, -0.22, -0.20, -0.21, 0.075);
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 14 });
-    geo.translate(0, 0, -0.08);
-    const m = new THREE.Mesh(geo, dark);
-    m.position.set(0, y, faceZ(0, y) - 0.055);
-    g.add(m);
-    const t = ball(0.105, tongueMat, 1.0, 0.62, 0.55, 24);
-    t.position.set(0, y - 0.085, faceZ(0, y) + 0.03);
+    sh.moveTo(-w, 0.10 * sc);
+    sh.quadraticCurveTo(0, 0.20 * sc, w, 0.10 * sc);
+    sh.bezierCurveTo(w * 1.02, -0.20 * sc, w * 0.52, -h, 0, -h);
+    sh.bezierCurveTo(-w * 0.52, -h, -w * 1.02, -0.20 * sc, -w, 0.10 * sc);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.10, bevelEnabled: true, bevelSize: 0.022, bevelThickness: 0.028, bevelSegments: 2, curveSegments: 18 });
+    geo.translate(0, 0, -0.05);
+    g.add(new THREE.Mesh(geo, mouthDarkMat));
+    const t = ball(0.155 * sc, tongueMat, 1.0, 0.55, 0.5, 24);
+    t.position.set(0.0, -0.185 * sc, 0.055);
     g.add(t);
-  } else if (def.mouth === 'smile') {
-    const arc = Math.PI * 0.9;
-    const m = torus(0.17, 0.04, dark, 12, 32, arc);
-    m.geometry.rotateZ(-Math.PI / 2 - arc / 2);
-    const y = 1.44;
-    m.position.set(0, y, faceZ(0, y) + 0.03);
-    g.add(m);
   } else if (def.mouth === 'o') {
-    const y = 1.38;
-    const m = ball(0.115, dark, 0.92, 1.15, 0.5, 24);
-    m.position.set(0, y, faceZ(0, y) + 0.015);
+    const m = ball(0.135, mouthDarkMat, 0.95, 1.15, 0.45, 24);
+    m.position.z = 0.0;
     g.add(m);
   } else if (def.mouth === 'grin') {
-    const arc = Math.PI * 0.74;
-    const y = 1.36;
-    const m = torus(0.205, 0.042, dark, 12, 36, arc);
+    const arc = Math.PI * 0.72;
+    const m = torus(0.235, 0.046, mouthDarkMat, 12, 36, arc);
     m.geometry.rotateZ(-Math.PI / 2 - arc / 2);
-    m.position.set(0.015, y, faceZ(0.015, y) + 0.025);
-    m.rotation.z = 0.14;
     g.add(m);
-    const teeth = new THREE.Mesh(new RoundedBoxGeometry(0.23, 0.082, 0.06, 2, 0.03), toothMat);
-    teeth.position.set(0.012, y - 0.072, faceZ(0, y) + 0.04);
-    teeth.rotation.z = 0.14;
+    const teeth = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.09, 0.07, 2, 0.03), toothMat);
+    teeth.position.set(0, -0.075, 0.015);
     g.add(teeth);
   }
+  // 표면에 부착
+  const hit = faceHit(0, MOUTH_Y);
+  const n = blendNormal(hit.n, 0.3);
+  placeOn(g, hit, n, 0.012);
+  if (def.mouth === 'grin') g.rotateZ(-0.08);
   return g;
 }
 
 function buildBrows(def, mat) {
   const g = new THREE.Group();
-  const arc = Math.PI * 0.8;
-  const tilt = def.browTilt || 0;
+  const arc = Math.PI * 0.74;
   for (const s of [-1, 1]) {
-    const geo = new THREE.TorusGeometry(0.155, 0.038, 10, 24, arc);
+    const h = faceHit(s * 0.55, 2.36);
+    const n = blendNormal(h.n, 0.25);
+    const geo = new THREE.TorusGeometry(0.16, 0.045, 10, 26, arc);
     geo.rotateZ(Math.PI / 2 - arc / 2);
     const m = new THREE.Mesh(geo, mat);
-    const y = 2.38;
-    m.position.set(s * EYE_X, y, faceZ(s * EYE_X, y) + 0.035);
-    m.rotation.z = s * tilt;
-    m.castShadow = true;
+    m.position.copy(h.p).addScaledVector(n, 0.03);
+    m.quaternion.setFromUnitVectors(Z_AXIS, n);
+    m.rotateZ(-s * 0.24 + s * (def.browInner || 0));
     g.add(m);
   }
   return g;
@@ -347,161 +519,172 @@ function buildRibbon(mat) {
   const knot = ball(0.125, mat, 1, 1, 0.85, 24);
   g.add(knot);
   for (const s of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.215, 0.46, 24), mat);
-    wing.scale.set(1, 1, 0.4);
-    wing.rotation.z = s * Math.PI / 2; // 뾰족한 끝이 바깥쪽
-    wing.position.set(s * 0.30, 0.03, 0);
+    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.225, 0.48, 24), mat);
+    wing.scale.set(1, 1, 0.42);
+    wing.rotation.z = s * Math.PI / 2;
+    wing.position.set(s * 0.315, 0.03, 0);
     g.add(wing);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.30, 16), mat);
-    tail.scale.set(1, 1, 0.42);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.32, 16), mat);
+    tail.scale.set(1, 1, 0.45);
     tail.rotation.z = s * (Math.PI / 2 + 1.0);
-    tail.position.set(s * 0.20, -0.22, 0.01);
+    tail.position.set(s * 0.21, -0.23, 0.01);
     g.add(tail);
   }
-  // 머리 왼쪽 위 표면에 밀착: 표면 노멀 방향으로 세움
-  const n = new THREE.Vector3(-0.56, 0.62, 0.50).normalize();
-  const p = new THREE.Vector3(0, BRAIN_CY, 0).addScaledVector(n, 1.47);
-  g.position.copy(p);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-  g.rotateZ(0.35);
+  const hit = dirHit(new THREE.Vector3(-0.40, 0.62, 0.52));
+  g.position.copy(hit.p).addScaledVector(hit.n, 0.03);
+  g.quaternion.setFromUnitVectors(Z_AXIS, hit.n);
+  g.rotateZ(0.42);
+  g.scale.setScalar(1.05);
   return shadowAll(g);
 }
 
-function buildBulb(press, glovePos) {
-  const g = new THREE.Group();
-  const bulbMat = new THREE.MeshPhysicalMaterial({
-    color: 0xffe88f, emissive: 0xffc53a, emissiveIntensity: 0.75, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 0.8,
-  });
-  const screwMat = new THREE.MeshStandardMaterial({ color: 0xb5b6bb, metalness: 0.95, roughness: 0.32, envMapIntensity: 1.1 });
-  const tipMat = new THREE.MeshStandardMaterial({ color: 0x4a4a50, metalness: 0.6, roughness: 0.5 });
-
-  const bulb = ball(0.36, bulbMat, 1, 1.05, 1, 32);
-  bulb.position.set(0, 0.36, 0);
-  g.add(bulb);
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.11, 24), bulbMat);
-  neck.position.set(0, 0.03, 0);
-  g.add(neck);
-  const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.165, 0.22, 24), screwMat);
-  screw.position.set(0, -0.12, 0);
-  g.add(screw);
-  for (let i = 0; i < 3; i++) {
-    const ridge = torus(0.163, 0.028, screwMat, 8, 28);
-    ridge.rotation.x = Math.PI / 2;
-    ridge.position.y = -0.055 - i * 0.065;
-    g.add(ridge);
-  }
-  const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.09, 16), tipMat);
-  tip.position.y = -0.27;
-  g.add(tip);
-
-  g.position.set(glovePos.x - 0.30, glovePos.y + 0.30, glovePos.z + 0.06);
-  g.rotation.z = 0.16;
-
-  const glow = new THREE.PointLight(0xffd874, 2.2, 5.5, 2);
-  glow.position.set(0, 0.4, 0.25);
-  g.add(glow);
-  return shadowAll(g, true, false);
-}
-
 // ---------------------------------------------------------------- character
-const GEO = {
-  eyeWhite: new THREE.SphereGeometry(0.30, 32, 22),
-  pupil: new THREE.SphereGeometry(0.165, 28, 18),
-  hl: new THREE.SphereGeometry(0.056, 16, 12),
-  hl2: new THREE.SphereGeometry(0.026, 12, 10),
-  nose: new THREE.SphereGeometry(0.095, 20, 14),
-  blush: new THREE.SphereGeometry(0.17, 24, 16),
-  glove: new THREE.SphereGeometry(0.26, 24, 18),
-  shoe: new THREE.SphereGeometry(0.30, 28, 20),
-  sole: new THREE.SphereGeometry(0.30, 28, 16),
-  proxy: new THREE.SphereGeometry(1.72, 16, 12),
-};
-
 const CHAR_DEFS = {
-  jeondu: { id: 'jeondu', ko: '전두', body: 0xffd451, shade: 0xecb937, blush: 0xff9a8c, mouth: 'open', glasses: 'round', shoes: 0xf7c63e, sole: 0xfff2dc, glove: 0xfff4e4, frame: 0x19191b, bulb: true },
-  pyeoni: { id: 'pyeoni', ko: '편이', body: 0xf7a9be, shade: 0xec8fa9, blush: 0xf47c92, mouth: 'smile', glasses: 'round', shoes: 0xef8ea5, sole: 0xfff0ea, glove: 0xfff4f1, frame: 0x19191b, ribbon: 0xe95a84 },
-  haemi: { id: 'haemi', ko: '해미', body: 0x8cc9f0, shade: 0x72b5e3, blush: 0xf7a0a0, mouth: 'o', glasses: 'square', shoes: 0x6aaee0, sole: 0xf2f8ff, glove: 0xf7fbff, frame: 0x17181c },
-  gangi: { id: 'gangi', ko: '강이', body: 0xe84a40, shade: 0xd23a31, blush: 0xffa58d, mouth: 'grin', glasses: 'cateye', shoes: 0xd83a32, sole: 0xffe9e2, glove: 0xfff1ec, frame: 0x131313, browTilt: 0.36 },
+  jeondu: { id: 'jeondu', ko: '전두', body: 0xffd14b, shade: 0xedb02c, blush: 0xff9a8a, mouth: 'open', glasses: 'round', frame: 0x17171a, base: 0xffcf3a },
+  pyeoni: { id: 'pyeoni', ko: '편이', body: 0xf7a4bd, shade: 0xec88a6, blush: 0xf47c97, mouth: 'smileOpen', glasses: 'round', frame: 0x17171a, ribbon: 0xe9507f, base: 0xff9fc0 },
+  haemi: { id: 'haemi', ko: '해미', body: 0x86c6f0, shade: 0x69aadb, blush: 0xf7a0a0, mouth: 'o', glasses: 'square', frame: 0x17181c, base: 0x7cc8ff },
+  gangi: { id: 'gangi', ko: '강이', body: 0xe64a42, shade: 0xcf3a34, blush: 0xffa58d, mouth: 'grin', glasses: 'cateye', frame: 0x131313, browInner: 0.18, base: 0xff7468 },
 };
 
-function buildCharacter(def, brainGeo, opts) {
-  const { x = 0, scale = 1 } = opts || {};
+const GEO = {
+  proxy: new THREE.SphereGeometry(1.95, 16, 12),
+};
+
+const eyeWhiteMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 0.45 });
+const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x121215, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 0.75 });
+const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+
+function buildCharacter(def, opts) {
+  const { x = 0, scale = 1, y = FLOOR_Y } = opts || {};
   const root = new THREE.Group();
-  root.position.set(x, 0, 0);
+  root.position.set(x, y, 0);
   root.scale.setScalar(scale);
   root.userData.isCharacter = true;
 
-  const press = new THREE.Group(); // 눌리면 통째로 내려가는 상단 피규어
+  // ---------- 1) 반투명 슬림 원형 베이스
+  const resin = resinMat(def.base);
+  const base = new THREE.Mesh(baseGeo, resin);
+  base.receiveShadow = false;
+  root.add(base);
+
+  // ---------- 2) 기계식 스위치 (베이스 안에 숨은 하우징 + 틈새로 보이는 스템)
+  const lower = new THREE.Mesh(new RoundedBoxGeometry(0.86, 0.34, 0.86, 3, 0.08), switchWhiteMat);
+  lower.position.y = 0.18;
+  root.add(lower);
+  const upper = new THREE.Mesh(new RoundedBoxGeometry(0.76, 0.24, 0.76, 3, 0.06), switchWhiteMat);
+  upper.position.y = 0.42;
+  root.add(upper);
+  const collarRing = torus(0.36, 0.055, switchWhiteMat, 10, 40);
+  collarRing.rotation.x = Math.PI / 2;
+  collarRing.position.y = BASE_TOP + 0.005;
+  root.add(collarRing);
+
+  const stem = new THREE.Group();
+  root.add(stem);
+  const collar = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.12, 0.56, 2, 0.03), stemBlueMat);
+  collar.position.y = BASE_TOP + 0.05;
+  stem.add(collar);
+  const stemBody = new THREE.Mesh(new RoundedBoxGeometry(0.44, 0.30, 0.44, 3, 0.05), switchWhiteMat);
+  stemBody.position.y = BASE_TOP + 0.21;
+  stem.add(stemBody);
+  const crossA = new THREE.Mesh(new RoundedBoxGeometry(0.60, 0.34, 0.115, 2, 0.022), switchWhiteMat);
+  crossA.position.y = BASE_TOP + 0.52;
+  stem.add(crossA);
+  const crossB = new THREE.Mesh(new RoundedBoxGeometry(0.115, 0.34, 0.60, 2, 0.022), switchWhiteMat);
+  crossB.position.y = BASE_TOP + 0.52;
+  stem.add(crossB);
+
+  // 스프링 (접시 위, 누르면 압축)
+  const springGeo = (() => {
+    const pts = [];
+    const turns = 3.6, H = 0.28, R = 0.235, N = 100;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const a = t * turns * Math.PI * 2;
+      pts.push(new THREE.Vector3(Math.cos(a) * R, t * H, Math.sin(a) * R));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    return new THREE.TubeGeometry(curve, 150, 0.021, 8, false);
+  })();
+  const spring = new THREE.Mesh(springGeo, metalMat);
+  spring.position.y = BASE_TOP + 0.02;
+  root.add(spring);
+
+  // ---------- 3) 마카롱 헤드(상단 캡) — 누르면 내려가는 부분
+  const press = new THREE.Group();
+  press.position.y = REST_Y;
   root.add(press);
 
   const bodyMat = clayMat(def.body);
-  const shadeMat = clayMat(def.shade, { roughness: 0.72 });
-  const gloveMat = clayMat(def.glove);
-  const whiteMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 0.9 });
-  const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x141416, roughness: 0.16, clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.0 });
-  const hlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const frameMat = new THREE.MeshPhysicalMaterial({ color: def.frame, roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.18, envMapIntensity: 0.85 });
-  const blushMat = clayMat(def.blush, { roughness: 0.85, sheen: 0.2 });
-  const shoeMat = clayMat(def.shoes, { roughness: 0.62, clearcoat: 0.25 });
-  const soleMat = clayMat(def.sole, { roughness: 0.7 });
+  const shadeMat = clayMat(def.shade, { roughness: 0.92 });
+  const frameMat = new THREE.MeshPhysicalMaterial({ color: def.frame, roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.15, envMapIntensity: 0.8 });
 
-  // --- brain body
-  const brain = new THREE.Mesh(brainGeo, bodyMat);
-  brain.position.y = BRAIN_CY;
-  brain.castShadow = true;
-  brain.receiveShadow = true;
-  press.add(brain);
+  const head = new THREE.Mesh(headGeo, bodyMat);
+  head.castShadow = true;
+  head.receiveShadow = true;
+  press.add(head);
 
-  // --- face: eyes
+  // 얼굴 부품은 head 메시를 기준으로 표면에 스냅 (headGeo 는 헤드 로컬: y 0..3.444)
   for (const s of [-1, 1]) {
-    const ex = s * EYE_X;
-    const fz = faceZ(ex, EYE_Y);
-    const white = new THREE.Mesh(GEO.eyeWhite, whiteMat);
-    white.position.set(ex, EYE_Y, fz - 0.045);
-    white.scale.z = 0.5;
-    press.add(white);
+    const h = faceHit(s * EYE_X, EYE_Y);
+    const n = blendNormal(h.n, 0.35);
+    const eg = new THREE.Group();
+    placeOn(eg, h, n, -0.015);
 
-    const pupil = new THREE.Mesh(GEO.pupil, pupilMat);
-    pupil.position.set(ex, EYE_Y, fz + 0.055);
-    pupil.scale.z = 0.46;
-    press.add(pupil);
+    const white = new THREE.Mesh(new THREE.SphereGeometry(0.46, 40, 28), eyeWhiteMat);
+    white.scale.z = 0.46;
+    white.position.z = 0.035;
+    eg.add(white);
 
-    const hl = new THREE.Mesh(GEO.hl, hlMat);
-    hl.position.set(ex + 0.062, EYE_Y + 0.065, fz + 0.125);
-    hl.scale.z = 0.4;
-    press.add(hl);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.24, 36, 24), pupilMat);
+    pupil.scale.z = 0.48;
+    pupil.position.set(-s * 0.02, -0.015, 0.20);
+    eg.add(pupil);
 
-    const hl2 = new THREE.Mesh(GEO.hl2, hlMat);
-    hl2.position.set(ex - 0.04, EYE_Y - 0.055, fz + 0.128);
-    press.add(hl2);
+    const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.066, 18, 14), hlMat);
+    h1.scale.z = 0.45;
+    h1.position.set(-s * 0.02 + 0.082, -0.015 + 0.088, 0.30);
+    eg.add(h1);
+    const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.031, 14, 10), hlMat);
+    h2.scale.z = 0.5;
+    h2.position.set(-s * 0.02 - 0.072, -0.015 - 0.078, 0.295);
+    eg.add(h2);
+
+    press.add(eg);
   }
 
-  // --- nose, cheeks
-  const noseY = 1.74;
-  const nose = new THREE.Mesh(GEO.nose, shadeMat);
-  nose.position.set(0, noseY, faceZ(0, noseY) + 0.012);
-  nose.castShadow = true;
-  press.add(nose);
-
-  for (const s of [-1, 1]) {
-    const cx = s * 0.8, cy = 1.41;
-    const cheek = new THREE.Mesh(GEO.blush, blushMat);
-    cheek.position.set(cx, cy, faceZ(cx, cy) - 0.02);
-    cheek.scale.set(1, 0.85, 0.32);
-    press.add(cheek);
+  // 코
+  {
+    const h = faceHit(0, 1.10);
+    const n = blendNormal(h.n, 0.5);
+    const nose = ball(0.105, shadeMat, 1, 1, 0.85, 24);
+    nose.castShadow = true;
+    placeOn(nose, h, n, 0.02);
+    press.add(nose);
   }
 
-  // --- brows & mouth
-  const browMat = clayMat(0x2a2016, { roughness: 0.5, sheen: 0.2 });
+  // 볼터치
+  {
+    const blushMat = clayMat(def.blush, { roughness: 0.95, sheen: 0.15 });
+    for (const s of [-1, 1]) {
+      const h = faceHit(s * 1.14, 0.94);
+      const n = blendNormal(h.n, 0.35);
+      const ch = ball(0.235, blushMat, 1.0, 0.78, 0.30, 28);
+      placeOn(ch, h, n, 0.008);
+      press.add(ch);
+    }
+  }
+
+  // 눈썹 · 입
+  const browMat = clayMat(0x261d16, { roughness: 0.5, sheen: 0.2 });
   const brows = buildBrows(def, browMat);
   shadowAll(brows);
   press.add(brows);
-
-  const mouth = buildMouth(def, null);
+  const mouth = buildMouth(def);
   shadowAll(mouth);
   press.add(mouth);
 
-  // --- glasses
+  // 안경
   let glasses;
   if (def.glasses === 'square') glasses = buildSquareGlasses(frameMat);
   else if (def.glasses === 'cateye') glasses = buildCatEyeGlasses(frameMat);
@@ -509,97 +692,18 @@ function buildCharacter(def, brainGeo, opts) {
   shadowAll(glasses);
   press.add(glasses);
 
-  // --- gloves
-  const gloveL = new THREE.Mesh(GEO.glove, gloveMat);
-  gloveL.position.set(-1.50, 1.48, 0.70);
-  gloveL.scale.set(1, 1, 0.92);
-  gloveL.castShadow = true;
-  press.add(gloveL);
-  const thumbL = ball(0.12, gloveMat, 1, 1, 1, 16);
-  thumbL.position.set(-1.27, 1.56, 0.93);
-  press.add(thumbL);
+  if (def.ribbon) press.add(buildRibbon(clayMat(def.ribbon, { roughness: 0.66, clearcoat: 0.2, bumpScale: 0.02 })));
 
-  const gloveR = ball(0.25, gloveMat, 1, 1, 0.92, 24);
-  gloveR.position.set(1.50, 1.24, 0.72);
-  gloveR.castShadow = true;
-  press.add(gloveR);
-  const thumbR = ball(0.11, gloveMat, 1, 1, 1, 16);
-  thumbR.position.set(1.31, 1.34, 0.94);
-  press.add(thumbR);
-
-  // --- shoes
-  for (const s of [-1, 1]) {
-    const shoe = new THREE.Mesh(GEO.shoe, shoeMat);
-    shoe.position.set(s * 0.52, 0.19, 0.20);
-    shoe.scale.set(0.95, 0.62, 1.25);
-    shoe.castShadow = true;
-    press.add(shoe);
-    const sole = new THREE.Mesh(GEO.sole, soleMat);
-    sole.position.set(s * 0.52, 0.105, 0.20);
-    sole.scale.set(1.02, 0.36, 1.32);
-    press.add(sole);
-  }
-
-  // --- accessories
-  if (def.bulb) {
-    press.add(buildBulb(press, { x: -1.50, y: 1.48, z: 0.70 }));
-  }
-  if (def.ribbon) {
-    press.add(buildRibbon(clayMat(def.ribbon, { roughness: 0.62, clearcoat: 0.25 })));
-  }
-
-  // --- bottom cross socket (visible inside clear pod + included in STL)
+  // 하단 MX 십자 소켓 (헤드 바닥 안쪽, STL에 포함)
   const socket = new THREE.Mesh(socketGeo, bodyMat);
-  socket.position.y = 0.28 - 0.42;
-  socket.castShadow = false;
-  socket.receiveShadow = false;
+  socket.position.y = 0.0;
   press.add(socket);
 
-  // --- invisible pick proxy
+  // 피킹용 프록시
   const proxy = new THREE.Mesh(GEO.proxy, new THREE.MeshBasicMaterial({ visible: false }));
-  proxy.position.set(0, 1.72, 0.1);
+  proxy.position.set(0, 1.78, 0.05);
   proxy.userData.isProxy = true;
   press.add(proxy);
-
-  // --- mechanical switch (blue clicky) inside the pod
-  const stem = new THREE.Group();
-  root.add(stem);
-
-  const lowerMat = new THREE.MeshStandardMaterial({ color: 0x4b8ff2, roughness: 0.42, metalness: 0.0, envMapIntensity: 0.8 });
-  const upperMat = new THREE.MeshStandardMaterial({ color: 0xfbfbf9, roughness: 0.4, metalness: 0.0, envMapIntensity: 0.8 });
-  const stemMat = new THREE.MeshStandardMaterial({ color: 0x3d8bff, roughness: 0.36, metalness: 0.0, envMapIntensity: 0.8 });
-
-  const lower = new THREE.Mesh(new RoundedBoxGeometry(0.95, 0.45, 0.95, 3, 0.09), lowerMat);
-  lower.position.y = -0.855;
-  root.add(lower);
-  const upper = new THREE.Mesh(new RoundedBoxGeometry(0.80, 0.30, 0.80, 3, 0.08), upperMat);
-  upper.position.y = -0.48;
-  root.add(upper);
-  const stemBody = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.32, 0.34, 2, 0.05), stemMat);
-  stemBody.position.y = -0.19;
-  stem.add(stemBody);
-  const crossA = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.30, 0.095, 2, 0.02), stemMat);
-  crossA.position.y = 0.095;
-  stem.add(crossA);
-  const crossB = new THREE.Mesh(new RoundedBoxGeometry(0.095, 0.30, 0.42, 2, 0.02), stemMat);
-  crossB.position.y = 0.095;
-  stem.add(crossB);
-
-  // spring coil (visible between housing and socket; compresses on press)
-  const springGeo = (() => {
-    const pts = [];
-    const turns = 4.6, H = 0.40, R = 0.30, N = 110;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N;
-      const a = t * turns * Math.PI * 2;
-      pts.push(new THREE.Vector3(Math.cos(a) * R, t * H, Math.sin(a) * R));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    return new THREE.TubeGeometry(curve, 170, 0.027, 8, false);
-  })();
-  const spring = new THREE.Mesh(springGeo, metalMat);
-  spring.position.y = -0.56;
-  root.add(spring);
 
   return {
     id: def.id, ko: def.ko, def, root, press, stem, spring, proxy,
@@ -607,29 +711,11 @@ function buildCharacter(def, brainGeo, opts) {
   };
 }
 
-// ---------------------------------------------------------------- pod / housing / keyring
-function latheGlassProfile(R = 1.5, H = 1.15, rc = 0.24) {
-  const pts = [];
-  pts.push(new THREE.Vector2(0.001, -H));
-  pts.push(new THREE.Vector2(R - rc, -H));
-  const n = 12;
-  for (let i = 1; i <= n; i++) {
-    const a = -Math.PI / 2 + (Math.PI / 2) * (i / n);
-    pts.push(new THREE.Vector2(R - rc + rc * Math.cos(a), -H + rc + rc * Math.sin(a)));
-  }
-  for (let i = 1; i <= n; i++) {
-    const a = (Math.PI / 2) * (i / n);
-    pts.push(new THREE.Vector2(R - rc + rc * Math.cos(a), -rc + rc * Math.sin(a)));
-  }
-  pts.push(new THREE.Vector2(0.001, 0));
-  return pts;
-}
-
+// ---------------------------------------------------------------- keyring (lug + chain + split ring)
 function buildChain(start, end, count, linkR, tube) {
   const g = new THREE.Group();
   const dir = new THREE.Vector3().subVectors(end, start);
   const dn = dir.clone().normalize();
-  // normal perpendicular to path
   let n0 = new THREE.Vector3(0, 1, 0).cross(dn);
   if (n0.lengthSq() < 1e-4) n0.set(1, 0, 0);
   n0.normalize();
@@ -637,8 +723,8 @@ function buildChain(start, end, count, linkR, tube) {
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count;
     const p = start.clone().addScaledVector(dir, t);
-    p.y -= Math.sin(t * Math.PI) * 0.04;
-    const m = new THREE.Mesh(new THREE.TorusGeometry(linkR, tube, 8, 22), metalMat);
+    p.y -= Math.sin(t * Math.PI) * 0.05;
+    const m = new THREE.Mesh(new THREE.TorusGeometry(linkR, tube, 8, 24), metalMat);
     m.position.copy(p);
     const q = q0.clone();
     if (i % 2) q.premultiply(new THREE.Quaternion().setFromAxisAngle(dn, Math.PI / 2));
@@ -649,75 +735,68 @@ function buildChain(start, end, count, linkR, tube) {
   return g;
 }
 
-function buildSplitRing(center) {
+function buildSplitRing(center, R = 0.62) {
   const g = new THREE.Group();
-  const a = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.072, 12, 72), metalMat);
-  const b = new THREE.Mesh(new THREE.TorusGeometry(0.90, 0.052, 12, 72), metalMat);
+  const a = new THREE.Mesh(new THREE.TorusGeometry(R, 0.055, 12, 72), metalMat);
+  const b = new THREE.Mesh(new THREE.TorusGeometry(R * 0.93, 0.042, 12, 72), metalMat);
   for (const m of [a, b]) {
     m.rotation.x = Math.PI / 2;
     m.castShadow = true;
     g.add(m);
   }
-  b.position.y = 0.065;
+  b.position.y = 0.055;
   b.rotation.z = 0.4;
   g.position.copy(center);
-  g.position.y = FLOOR_Y + 0.072;
+  g.position.y = FLOOR_Y + 0.06;
   return g;
 }
 
-function buildPodGroup() {
+// 1구: 베이스 오른쪽 러그 + 금속 고리 + 체인 + 스플릿 링
+function buildKeyring1() {
   const g = new THREE.Group();
-  // 1-gun: 둥근 반투명 캡슐 하우징
-  const lathe = new THREE.LatheGeometry(latheGlassProfile(1.5, 1.15, 0.24), 96);
-  const pod = new THREE.Mesh(lathe, glassMat);
-  pod.castShadow = false;
-  g.add(pod);
-
-  const seam = torus(1.497, 0.022, glassDarkMat, 8, 96);
-  seam.rotation.x = Math.PI / 2;
-  seam.position.y = -0.62;
-  g.add(seam);
-
-  // side lug + chain + split ring
-  const lug = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.40, 0.34, 3, 0.09), glassMat);
-  lug.position.set(1.52 + 0.06, -0.60, 0);
+  const resin = resinMat(CHAR_DEFS.jeondu.base);
+  const lug = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.26, 0.36, 3, 0.08), resin);
+  lug.position.set(BASE_R + 0.05, 0.22, 0);
   g.add(lug);
-
-  const loop = torus(0.145, 0.048, metalMat, 10, 28);
-  loop.position.set(1.88, -0.68, 0);
+  const loop = torus(0.13, 0.043, metalMat, 10, 30);
+  loop.position.set(BASE_R + 0.36, 0.21, 0.0);
   loop.castShadow = true;
   g.add(loop);
-
-  const chainEnd = new THREE.Vector3(2.30, -1.00, 0.16);
-  g.add(buildChain(new THREE.Vector3(1.93, -0.72, 0), chainEnd, 4, 0.13, 0.034));
-  g.add(buildSplitRing(new THREE.Vector3(3.22, 0, 0.55)));
+  g.add(buildChain(new THREE.Vector3(BASE_R + 0.45, 0.16, 0.03), new THREE.Vector3(2.66, 0.08, 0.38), 4, 0.12, 0.032));
+  g.add(buildSplitRing(new THREE.Vector3(3.26, 0, 0.74), 0.60));
   return g;
 }
+
+// 4구: 슬림 투명 바 + 왼쪽 러그/고리/체인/스플릿 링
+const BAR = { w: 12.1, h: 0.34, d: 2.55, r: 0.16 };
 
 function buildBarGroup() {
   const g = new THREE.Group();
-  // 4-gun: 슬림 라운드 바(투명 스모크) — 네모 키캡 없음
-  const bar = new THREE.Mesh(new RoundedBoxGeometry(12.5, 1.15, 3.3, 6, 0.56), glassMat);
-  bar.position.y = -0.575;
+  const bar = new THREE.Mesh(new RoundedBoxGeometry(BAR.w, BAR.h, BAR.d, 6, BAR.r), clearBarMat);
+  bar.position.y = FLOOR_Y + BAR.h / 2;
   g.add(bar);
-
-  for (const x of [-4.65, -1.55, 1.55, 4.65]) {
-    const rim = torus(1.34, 0.05, glassDarkMat, 8, 72);
+  // 캐릭터 베이스 자리 받침 링(은은한 반투명)
+  for (const x of charXs()) {
+    const rim = torus(1.50 * 0.80 + 0.015, 0.04, clearBarMat, 8, 72);
     rim.rotation.x = Math.PI / 2;
-    rim.position.set(x, 0.012, 0);
+    rim.position.set(x, FLOOR_Y + BAR.h + 0.01, 0);
     g.add(rim);
   }
-  const lug = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.40, 0.34, 3, 0.09), glassMat);
-  lug.position.set(-6.25 - 0.05, -0.60, 0);
+  const leftEnd = -BAR.w / 2;
+  const lug = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.24, 0.36, 3, 0.08), clearBarMat);
+  lug.position.set(leftEnd - 0.06, FLOOR_Y + 0.18, 0);
   g.add(lug);
-  const loop = torus(0.145, 0.048, metalMat, 10, 28);
-  loop.position.set(-6.60, -0.68, 0);
+  const loop = torus(0.13, 0.043, metalMat, 10, 30);
+  loop.position.set(leftEnd - 0.36, FLOOR_Y + 0.18, 0.0);
   loop.castShadow = true;
   g.add(loop);
-  const chainEnd = new THREE.Vector3(-6.95, -1.00, 0.16);
-  g.add(buildChain(new THREE.Vector3(-6.65, -0.72, 0), chainEnd, 4, 0.13, 0.034));
-  g.add(buildSplitRing(new THREE.Vector3(-7.85, 0, 0.55)));
+  g.add(buildChain(new THREE.Vector3(leftEnd - 0.45, FLOOR_Y + 0.14, 0.03), new THREE.Vector3(leftEnd - 0.92, FLOOR_Y + 0.08, 0.40), 4, 0.12, 0.032));
+  g.add(buildSplitRing(new THREE.Vector3(leftEnd - 1.52, 0, 0.76), 0.58));
   return g;
+}
+
+function charXs() {
+  return [-4.575, -1.525, 1.525, 4.575];
 }
 
 // ---------------------------------------------------------------- audio (똑딱!)
@@ -796,11 +875,10 @@ function playClickSound(kind) {
 }
 
 // ---------------------------------------------------------------- build scene objects
-let brainGeo = null;
 const characters = [];
 const group1 = new THREE.Group();
 const group4 = new THREE.Group();
-group4.position.x = 1.3; // center the whole bar+keyring ensemble
+group4.position.x = 0.85; // 앙상블(바+키링)을 화면 중앙에
 
 let mode = 1;
 
@@ -809,23 +887,24 @@ function activeCharacters() {
 }
 
 function buildAll() {
-  // ---- 1구: 전두 단독 캐릭터 클릭커
-  const podGroup = buildPodGroup();
-  group1.add(podGroup);
-  const cj = buildCharacter(CHAR_DEFS.jeondu, brainGeo, { x: 0, scale: 1 });
+  // ---- 1구: 전두 마카롱·헤드형 키링 단독
+  const cj = buildCharacter(CHAR_DEFS.jeondu, { x: 0, y: FLOOR_Y, scale: 1 });
   group1.add(cj.root);
+  group1.add(buildKeyring1());
+  group1.add(makeBlob(5.6, 4.8, 0.05, 0.1, 0.42));
+  group1.add(makeBlob(1.8, 1.8, 3.26, 0.74, 0.32));
   characters.push(cj);
 
-  // ---- 4구: 전두·편이·해미·강이 남매
+  // ---- 4구: 전두·편이·해미·강이 남매가 슬림 투명 바 위에 나란히
   group4.add(buildBarGroup());
-  const order4 = [
-    ['jeondu', -4.65], ['pyeoni', -1.55], ['haemi', 1.55], ['gangi', 4.65],
-  ];
-  for (const [id, x] of order4) {
-    const c = buildCharacter(CHAR_DEFS[id], brainGeo, { x, scale: 0.86 });
+  const order4 = ['jeondu', 'pyeoni', 'haemi', 'gangi'];
+  order4.forEach((id, i) => {
+    const c = buildCharacter(CHAR_DEFS[id], { x: charXs()[i], y: FLOOR_Y + BAR.h, scale: 0.80 });
     group4.add(c.root);
     characters.push(c);
-  }
+  });
+  group4.add(makeBlob(14.2, 4.0, 0.1, 0.05, 0.42));
+  group4.add(makeBlob(1.7, 1.7, -BAR.w / 2 - 1.52, 0.76, 0.3));
 
   for (const c of characters) c.proxy.userData.char = c;
 
@@ -864,23 +943,23 @@ function computeView(m) {
   const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
   let halfW, halfH, az, el, tx, ty;
   if (m === 1) {
-    halfW = narrow ? 2.6 : 4.45;
-    halfH = narrow ? 3.0 : 3.22;
-    az = narrow ? 0.10 : 0.14;
-    el = narrow ? 0.34 : 0.28;
-    tx = narrow ? 0.22 : 0.98;
-    ty = 0.98;
+    halfW = narrow ? 3.2 : 4.15;
+    halfH = narrow ? 3.3 : 3.2;
+    az = narrow ? 0.10 : 0.12;
+    el = narrow ? 0.16 : 0.09;
+    tx = narrow ? 0.9 : 0.92;
+    ty = narrow ? 1.72 : 1.74;
   } else {
-    halfW = narrow ? 7.1 : 7.9;
-    halfH = 2.72;
+    halfW = narrow ? 7.9 : 8.4;
+    halfH = narrow ? 3.8 : 2.6;
     az = narrow ? -0.30 : 0.10;
-    el = narrow ? 0.40 : 0.33;
-    tx = 0;
-    ty = 1.22;
+    el = narrow ? 0.32 : 0.22;
+    tx = narrow ? 0.3 : 0.2;
+    ty = narrow ? 1.15 : 1.25;
   }
   const distW = halfW / (tan * aspect);
   const distH = halfH / tan;
-  const dist = Math.max(distW, distH) * 1.05;
+  const dist = Math.max(distW, distH) * 1.04;
   const target = new THREE.Vector3(tx, ty, 0);
   const pos = new THREE.Vector3(
     target.x + Math.sin(az) * Math.cos(el) * dist,
@@ -914,7 +993,6 @@ function setMode(m, animate = true) {
   btn1.setAttribute('aria-selected', m === 1 ? 'true' : 'false');
   btn4.setAttribute('aria-selected', m === 4 ? 'true' : 'false');
   updateShadowBounds(m);
-  // release any held
   for (const c of characters) { if (c.state.pressed) releaseChar(c); }
   const v = computeView(m);
   controls.maxDistance = Math.max(60, v.dist * 2.2);
@@ -955,7 +1033,7 @@ function scheduleRelease(c) {
 
 function spawnPop(c) {
   if (!popLayer) return;
-  const v = new THREE.Vector3(0, 3.0, 0.4);
+  const v = new THREE.Vector3(0, 3.72, 0.4);
   c.press.localToWorld(v);
   v.project(camera);
   const x = (v.x * 0.5 + 0.5) * window.innerWidth;
@@ -991,7 +1069,7 @@ canvas.addEventListener('pointerdown', (ev) => {
   const c = pickChar(ev);
   downInfo = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, char: c };
   if (c) {
-    controls.enabled = false; // 캐릭터를 누르는 동안은 회전 잠금
+    controls.enabled = false;
     heldByPointer.set(ev.pointerId, c);
     pressChar(c);
   }
@@ -1019,7 +1097,7 @@ window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-// keyboard: Space / Enter → 전두 클릭 (4구에서는 네 남매 모두)
+// keyboard: Space / Enter → 누르기
 let keyHeld = false;
 function keyPress() {
   if (keyHeld) return;
@@ -1034,7 +1112,7 @@ function keyRelease() {
 window.addEventListener('keydown', (ev) => {
   if (ev.code !== 'Space' && ev.code !== 'Enter') return;
   const tag = ev.target && ev.target.tagName;
-  if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return; // 버튼 자체 동작에 맡김
+  if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
   ev.preventDefault(); keyPress();
 });
 window.addEventListener('keyup', (ev) => {
@@ -1065,15 +1143,13 @@ function collectPositions(root) {
     }
     total += arr.length / 3;
   });
-  // transform into Float32Array of triangles
   const out = new Float32Array(total * 3);
   let off = 0;
   const v = new THREE.Vector3();
   for (const { arr, matrix } of chunks) {
     for (let i = 0; i < arr.length; i += 3) {
       v.set(arr[i], arr[i + 1], arr[i + 2]).applyMatrix4(matrix);
-      // 씬 단위(cm) → STL mm
-      out[off++] = v.x * 10; out[off++] = v.y * 10; out[off++] = v.z * 10;
+      out[off++] = v.x * 10; out[off++] = v.y * 10; out[off++] = v.z * 10; // cm → mm
     }
   }
   return out;
@@ -1084,11 +1160,10 @@ function buildBinarySTL(positionArrays) {
   for (const p of positionArrays) triCount += p.length / 9;
   const buf = new ArrayBuffer(84 + triCount * 50);
   const dv = new DataView(buf);
-  const header = 'Jeondu Universe character clicker top with MX cross socket (unit mm) - jeondu-clicker-3d';
+  const header = 'Jeondu Universe macaron head clicker cap with MX cross socket (unit mm) - jeondu-clicker-3d';
   for (let i = 0; i < Math.min(80, header.length); i++) dv.setUint8(i, header.charCodeAt(i));
   dv.setUint32(80, triCount, true);
   let o = 84;
-  const ax = { x: 0, y: 0, z: 0 };
   for (const p of positionArrays) {
     for (let i = 0; i < p.length; i += 9) {
       const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2];
@@ -1109,21 +1184,28 @@ function buildBinarySTL(positionArrays) {
 
 function exportSTL() {
   const chars = activeCharacters();
-  // rest pose (not pressed) matrices for export
-  const saved = chars.map((c) => ({ pressY: c.press.position.y, pressS: c.press.scale.clone(), stemY: c.stem.position.y }));
-  for (const c of chars) { c.press.position.y = 0; c.press.scale.set(1, 1, 1); c.stem.position.y = 0; }
+  const saved = chars.map((c) => ({ pressY: c.press.position.y, pressS: c.press.scale.clone(), rootY: c.root.position.y, scale: c.root.scale.clone() }));
+  // 루트 스케일을 걷어내고 cm 원척도로 내보낸다 (4구도 실제 mm 크기 유지)
+  for (const c of chars) {
+    c.press.position.y = REST_Y;
+    c.press.scale.set(1, 1, 1);
+    c.root.scale.set(1, 1, 1);
+    c.root.position.set(0, 0, 0);
+    c.root.updateMatrixWorld(true);
+  }
   const arrays = chars.map((c) => collectPositions(c.press));
   const { buffer, triCount } = buildBinarySTL(arrays);
   chars.forEach((c, i) => {
     c.press.position.y = saved[i].pressY;
     c.press.scale.copy(saved[i].pressS);
-    c.stem.position.y = saved[i].stemY;
+    c.root.scale.copy(saved[i].scale);
+    c.root.position.y = saved[i].rootY;
   });
   const blob = new Blob([buffer], { type: 'model/stl' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = mode === 1 ? 'jeondu-clicker-jeondu-top.stl' : 'jeondu-clicker-4siblings-top.stl';
+  a.download = mode === 1 ? 'jeondu-macaron-clicker-cap.stl' : 'jeondu-macaron-4siblings-caps.stl';
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1171,13 +1253,13 @@ function onResize() {
 window.addEventListener('resize', onResize);
 
 // ---------------------------------------------------------------- load & run
-async function loadBrainGeometry(url) {
+async function loadHeadGeometry(url) {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`brain mesh HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`macaron mesh HTTP ${res.status}`);
   const buf = await res.arrayBuffer();
   const dv = new DataView(buf);
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
-  if (magic !== 'JBRN') throw new Error('invalid brain mesh file');
+  if (magic !== 'JBRN') throw new Error('invalid macaron mesh file');
   const vcount = dv.getUint32(12, true);
   const icount = dv.getUint32(16, true);
   const off = 44;
@@ -1196,7 +1278,6 @@ const clock = new THREE.Clock();
 
 function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
-  // spring press animation (고정 서브스텝 — 프레임이 느린 기기에서도 안정적으로 수렴)
   for (const c of characters) {
     const st = c.state;
     const target = st.pressed ? 1 : 0;
@@ -1213,11 +1294,11 @@ function animate() {
     if (Math.abs(st.t - target) < 0.0005 && Math.abs(st.vel) < 0.002 && !st.pressed) { st.t = 0; st.vel = 0; }
 
     const t = st.t;
-    c.press.position.y = -TRAVEL * t;
+    c.press.position.y = REST_Y - TRAVEL * t;
     c.stem.position.y = -TRAVEL * t;
     const sqPos = Math.max(0, t), sqNeg = Math.max(0, -t);
     c.press.scale.set(1 + 0.030 * sqPos - 0.016 * sqNeg, 1 - 0.045 * sqPos + 0.028 * sqNeg, 1 + 0.030 * sqPos - 0.016 * sqNeg);
-    c.spring.scale.y = Math.max(0.12, 1 - 0.62 * t);
+    c.spring.scale.y = Math.max(0.18, 1 - 0.82 * t);
   }
 
   if (camTween) {
@@ -1234,14 +1315,15 @@ function animate() {
 
 (async function init() {
   try {
-    brainGeo = await loadBrainGeometry('./assets/jeondu_brain.bin');
+    headGeo = await loadHeadGeometry('./assets/macaron_head.bin');
+    surfMesh = new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial());
+    surfMesh.updateMatrixWorld(true);
     buildAll();
     setMode(1, false);
     onResize();
     loadingEl.classList.add('hide');
     animate();
     setTimeout(showHint, 450);
-    // test hook
     window.__viewer = {
       setMode,
       press: (id) => { const c = characters.find((x) => x.id === id) || characters[0]; pressChar(c); return c.id; },

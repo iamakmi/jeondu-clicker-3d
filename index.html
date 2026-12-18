@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#efe8df">
-<title>전두 유니버스 · 캐릭터 클릭커 3D</title>
-<meta name="description" content="전두 유니버스 뇌 캐릭터 피규어가 그대로 누르는 기계식 클릭커 키링 — 360° 회전, 똑딱 클릭 사운드, STL 부품 다운로드.">
+<title>전두 유니버스 · 마카롱 캐릭터 클릭커 3D</title>
+<meta name="description" content="전두 유니버스 마카롱·헤드형 뇌 캐릭터가 그대로 누르는 기계식 클릭커 키링 — 반투명 슬림 베이스, 360° 회전, 똑딱 클릭 사운드, STL 부품 다운로드.">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <style>
   :root {
@@ -19,7 +19,7 @@
     --cream-solid: #f4ede4;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 50% 25%, #f8f3ec 0%, #ebe1d4 58%, #ddd0c0 100%); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(120% 95% at 50% 28%, #f8f4ee 0%, #ebe4da 55%, #d9d0c4 100%); }
   body { font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; color: var(--ink); }
   #app { position: fixed; inset: 0; }
   #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
@@ -59,7 +59,7 @@
   .pop.small { font-size: 18px; }
   @keyframes popUp { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 18% { opacity: 1; transform: translate(-50%, -60%) scale(1.12); } 100% { opacity: 0; transform: translate(-50%, -190%) scale(0.95); } }
 
-  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: var(--ink-soft); background: radial-gradient(120% 90% at 50% 25%, #f8f3ec 0%, #ebe1d4 100%); transition: opacity 0.5s ease; z-index: 5; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 15px; color: var(--ink-soft); background: radial-gradient(120% 95% at 50% 28%, #f8f4ee 0%, #ebe4da 100%); transition: opacity 0.5s ease; z-index: 5; }
   #loading.hide { opacity: 0; pointer-events: none; }
   #loading.error { color: #a5391f; }
 
@@ -93,9 +93,9 @@
 
   <header class="top">
     <div class="brand">
-      <span class="eyebrow">JEONDU UNIVERSE · CLICKER 3D</span>
-      <h1>전두 유니버스 <span>캐릭터 클릭커</span></h1>
-      <p class="sub">뇌 피규어가 그대로 누르는 버튼! 캐릭터를 눌러 보세요.</p>
+      <span class="eyebrow">JEONDU UNIVERSE · MACARON CLICKER 3D</span>
+      <h1>전두 유니버스 <span>마카롱 클릭커</span></h1>
+      <p class="sub">뇌 모양 마카롱 뚜껑이 그대로 누르는 버튼! 틈새로 청축 스템이 보여요.</p>
     </div>
     <div class="actions">
       <div class="seg" role="tablist" aria-label="구성 선택">
@@ -103,11 +103,11 @@
         <button id="btn4" role="tab" aria-selected="false">4구 남매</button>
       </div>
       <button id="btnSound" class="chip" title="클릭 소리 켜기/끄기">🔊 소리</button>
-      <button id="btnSTL" class="chip primary" title="현재 캐릭터 피규어 상단(하단 십자 소켓 포함)을 STL로 저장">⬇ STL 다운로드</button>
+      <button id="btnSTL" class="chip primary" title="현재 마카롱·헤드형 상단 캡(하단 MX 십자 소켓 포함)을 STL(mm)로 저장">⬇ STL 다운로드</button>
     </div>
   </header>
 
-  <div class="hint" id="hint">👆 캐릭터를 눌러 보세요 — 똑딱!</div>
+  <div class="hint" id="hint">👆 마카롱 캐릭터를 눌러 보세요 — 똑딱!</div>
 
   <footer class="bottom">
     <div class="chip counter">똑딱 <b id="count">0</b>번</div>
